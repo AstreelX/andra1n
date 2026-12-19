@@ -131,7 +131,7 @@ object RootShell {
                     val current = try {
                         getOrCreateSessionLocked()
                     } catch (e: Exception) {
-                        return@withLock CommandResult(-1, e.message ?: "Ошибка запуска su")
+                        return@withLock CommandResult(-1, e.message ?: "Failed to start su")
                     }
 
                     val marker = "__ANDRA1N_END_${System.nanoTime()}_${cmdCounter.incrementAndGet()}__"
@@ -169,7 +169,7 @@ object RootShell {
 
                         if (timedOut.get()) {
                             resetSessionLocked()
-                            return@withLock CommandResult(-1, "Таймаут выполнения root-команды")
+                            return@withLock CommandResult(-1, "Root command timed out")
                         }
 
                         if (exitCode != null) {
@@ -177,7 +177,7 @@ object RootShell {
                         }
 
                         // EOF до маркера: сессия оборвалась (например, su отказал в доступе или процесс упал)
-                        lastError = sb.toString().trim().ifEmpty { "Root-сессия закрылась неожиданно" }
+                        lastError = sb.toString().trim().ifEmpty { "Root session closed unexpectedly" }
                         resetSessionLocked()
                         if (!wasReused) {
                             return@withLock CommandResult(-1, lastError)
@@ -186,15 +186,15 @@ object RootShell {
                         watchdog.cancel()
                         resetSessionLocked()
                         if (timedOut.get()) {
-                            return@withLock CommandResult(-1, "Таймаут выполнения root-команды")
+                            return@withLock CommandResult(-1, "Root command timed out")
                         }
-                        lastError = e.message ?: "Ошибка выполнения su"
+                        lastError = e.message ?: "Failed to execute su command"
                         if (!wasReused) {
                             return@withLock CommandResult(-1, lastError)
                         }
                     }
                 }
-                CommandResult(-1, lastError ?: "Ошибка запуска su")
+                CommandResult(-1, lastError ?: "Failed to start su")
             }
         }
 
@@ -231,16 +231,14 @@ object RootShell {
     }
 
     /**
-     * Принудительно завершает любые зависшие экземпляры checkra1n.
+     * Принудительно завершает любые зависшие экземпляры запущенного инструмента.
      */
-    suspend fun killCheckra1n(pid: Int? = null) = withContext(Dispatchers.IO) {
+    suspend fun killToolProcess(pid: Int? = null) = withContext(Dispatchers.IO) {
         val parts = mutableListOf<String>()
         if (pid != null && pid > 0) {
             parts.add("kill -9 $pid 2>/dev/null")
         }
         parts.add("pkill -9 -f andra1n_jb_bin 2>/dev/null")
-        parts.add("pkill -9 -f checkra1n_otg_bin 2>/dev/null")
-        parts.add("pkill -9 -f libcheckra1n.so 2>/dev/null")
         parts.add("killall -9 andra1n_jb_bin 2>/dev/null")
         exec(parts.joinToString("; ") + "; true")
     }

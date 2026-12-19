@@ -28,9 +28,7 @@
     <!-- Карточка бинарника -->
     <string name="bin_checking">BIN: проверка...</string>
     <string name="bin_loaded">BIN: Загружено (%1$s)</string>
-    <string name="bin_bundled">BIN: Встроенный (%1$s)</string>
     <string name="bin_missing">BIN: Не загружен</string>
-    <string name="btn_use_bundled">Встроенный</string>
     <string name="btn_pick_binary">Выбрать ARM64</string>
 
     <!-- Флаги -->
@@ -73,7 +71,6 @@
     <string name="log_file_path">[APP] Файл лога: %1$s</string>
     <string name="log_root_ok">[APP] Root-доступ подтверждён (uid=0)</string>
     <string name="log_root_fail">[ERR] Root-доступ не получен! Для работы по OTG нужен Magisk / KernelSU.</string>
-    <string name="log_switched_bundled">[APP] Переключено на встроенный бинарник (checkra1n)</string>
     <string name="log_usb_disconnected">[USB] Устройство отключено</string>
     <string name="log_pongo_restart">[APP] Устройство в PongoOS (%1$s) — перезапускаю %2$s для загрузки...</string>
     <string name="log_pongo_direct_launch">[APP] Обнаружен PongoOS (%1$s) — запускаю %2$s напрямую с PongoOS...</string>
@@ -117,7 +114,7 @@
     <string name="bin_err_import">Ошибка импорта: %1$s</string>
     <string name="bin_err_download_http">Ошибка скачивания (HTTP %1$d)</string>
     <string name="bin_err_download_generic">Ошибка скачивания: %1$s</string>
-    <string name="bin_err_hash_mismatch">Хеш SHA-256 не совпал для %1$s после %2$d попыток — файл отклонён</string>
+    <string name="bin_err_hash_mismatch">Хеш SHA-256 не совпал для %1$s после %2$d попыток — файл отклонён. Попробуйте обновить приложение</string>
     <string name="log_tmp_warn">[WARN] Не удалось создать /tmp (%1$s) — palera1n может упасть при записи Pongo.bin</string>
     <string name="log_downloading_bin">[APP] Скачивание %1$s...</string>
     <string name="log_download_hash_retry">[WARN] Не совпал SHA-256 для %1$s — перекачиваю (%2$d/%3$d)...</string>

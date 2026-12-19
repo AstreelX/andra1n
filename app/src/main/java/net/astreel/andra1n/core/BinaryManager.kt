@@ -17,23 +17,18 @@ import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
- * Управляет ARM64-бинарником джейлбрейка (checkra1n или palera1n):
- * - либо встроенным из jniLibs/arm64-v8a/libcheckra1n.so,
- * - либо подгруженным пользователем из памяти устройства.
- *
- * Автоматически определяет тип бинарника (checkra1n / palera1n) по имени файла и сигнатурам внутри ELF.
- * Перед запуском копирует активный бинарник в /data/local/tmp/andra1n_jb_bin с правами 0755.
+ * Управляет ARM64-бинарниками (встроенные пресеты и локально импортированные файлы).
+ * Валидирует ELF64/ARM64, проверяет SHA-256 пресетов и определяет тип инструмента по сигнатурам.
+ * Перед запуском атомарно копирует активный бинарник в /data/local/tmp/andra1n_jb_bin (0755).
  */
 class BinaryManager(private val context: Context) {
 
     companion object {
-        const val BUNDLED_LIB_NAME = "libcheckra1n.so"
         const val CUSTOM_BIN_NAME = "custom_jb_bin"
         const val LEGACY_CUSTOM_BIN_NAME = "custom_checkra1n"
         const val RUNTIME_PATH = "/data/local/tmp/andra1n_jb_bin"
 
         private const val PREFS_NAME = "checkra1n_prefs"
-        private const val KEY_USE_CUSTOM = "use_custom_binary"
         private const val KEY_CUSTOM_DISPLAY_NAME = "custom_display_name"
         private const val KEY_CUSTOM_TOOL_TYPE = "custom_tool_type"
         private const val KEY_ACTIVE_PRESET = "active_preset_name"
@@ -104,7 +99,6 @@ class BinaryManager(private val context: Context) {
     }
 
     enum class BinarySource {
-        BUNDLED,
         CUSTOM,
         NONE
     }
@@ -115,7 +109,6 @@ class BinaryManager(private val context: Context) {
         val shortLabel: String,
         val sourcePath: String?,
         val sizeBytes: Long,
-        val hasBundled: Boolean,
         val hasCustom: Boolean,
         val activePreset: PresetBinary? = null
     ) {
@@ -130,8 +123,6 @@ class BinaryManager(private val context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private fun bundledFile(): File = File(context.applicationInfo.nativeLibraryDir, BUNDLED_LIB_NAME)
-
     private fun presetFile(preset: PresetBinary): File = File(context.filesDir, preset.fileName)
 
     fun isPresetDownloaded(preset: PresetBinary): Boolean {
@@ -142,7 +133,6 @@ class BinaryManager(private val context: Context) {
     fun selectPreset(preset: PresetBinary): Boolean {
         if (!isPresetDownloaded(preset)) return false
         prefs.edit()
-            .putBoolean(KEY_USE_CUSTOM, true)
             .putString(KEY_ACTIVE_PRESET, preset.name)
             .putString(KEY_CUSTOM_DISPLAY_NAME, preset.displayTitle)
             .putString(KEY_CUSTOM_TOOL_TYPE, preset.toolType.name)
@@ -160,15 +150,11 @@ class BinaryManager(private val context: Context) {
     }
 
     fun getStatus(): BinaryStatus {
-        val bundled = bundledFile()
-        val hasBundled = bundled.exists() && bundled.length() > 0L
-        val preferCustom = prefs.getBoolean(KEY_USE_CUSTOM, false)
-
         val activePresetName = prefs.getString(KEY_ACTIVE_PRESET, null)
         val activePreset = activePresetName?.let { name ->
             PresetBinary.entries.firstOrNull { it.name == name }
         }
-        if (preferCustom && activePreset != null && isPresetDownloaded(activePreset)) {
+        if (activePreset != null && isPresetDownloaded(activePreset)) {
             val f = presetFile(activePreset)
             return BinaryStatus(
                 source = BinarySource.CUSTOM,
@@ -176,7 +162,6 @@ class BinaryManager(private val context: Context) {
                 shortLabel = activePreset.displayTitle,
                 sourcePath = f.absolutePath,
                 sizeBytes = f.length(),
-                hasBundled = hasBundled,
                 hasCustom = true,
                 activePreset = activePreset
             )
@@ -185,83 +170,33 @@ class BinaryManager(private val context: Context) {
         val custom = customFile()
         val hasCustom = custom.exists() && custom.length() > 0L
 
-        return when {
-            (preferCustom && hasCustom) || (!hasBundled && hasCustom) -> {
-                val savedType = prefs.getString(KEY_CUSTOM_TOOL_TYPE, null)
-                val toolType = when (savedType) {
-                    ToolType.PRIMEPWN.name -> ToolType.PRIMEPWN
-                    ToolType.A6BARKING.name -> ToolType.A6BARKING
-                    ToolType.A6MEOWING.name -> ToolType.A6MEOWING
-                    ToolType.GASTER.name -> ToolType.GASTER
-                    ToolType.CHECKRA1N.name -> ToolType.CHECKRA1N
-                    ToolType.PALERA1N.name -> ToolType.PALERA1N
-                    else -> {
-                        detectToolType(custom)?.also {
-                            prefs.edit().putString(KEY_CUSTOM_TOOL_TYPE, it.name).apply()
-                        }
-                    }
+        if (hasCustom) {
+            val savedType = prefs.getString(KEY_CUSTOM_TOOL_TYPE, null)
+            val toolType = ToolType.entries.firstOrNull { it.name == savedType }
+                ?: detectToolType(custom)?.also {
+                    prefs.edit().putString(KEY_CUSTOM_TOOL_TYPE, it.name).apply()
                 }
-                if (toolType != null) {
-                    BinaryStatus(
-                        source = BinarySource.CUSTOM,
-                        toolType = toolType,
-                        shortLabel = "Загружено (${toolType.displayName})",
-                        sourcePath = custom.absolutePath,
-                        sizeBytes = custom.length(),
-                        hasBundled = hasBundled,
-                        hasCustom = true,
-                        activePreset = null
-                    )
-                } else if (hasBundled) {
-                    BinaryStatus(
-                        source = BinarySource.BUNDLED,
-                        toolType = ToolType.CHECKRA1N,
-                        shortLabel = "Встроенный (checkra1n)",
-                        sourcePath = bundled.absolutePath,
-                        sizeBytes = bundled.length(),
-                        hasBundled = true,
-                        hasCustom = false
-                    )
-                } else {
-                    BinaryStatus(
-                        source = BinarySource.NONE,
-                        toolType = ToolType.CHECKRA1N,
-                        shortLabel = "Не загружен",
-                        sourcePath = null,
-                        sizeBytes = 0L,
-                        hasBundled = false,
-                        hasCustom = false
-                    )
-                }
+            if (toolType != null) {
+                return BinaryStatus(
+                    source = BinarySource.CUSTOM,
+                    toolType = toolType,
+                    shortLabel = toolType.displayName,
+                    sourcePath = custom.absolutePath,
+                    sizeBytes = custom.length(),
+                    hasCustom = true,
+                    activePreset = null
+                )
             }
-            hasBundled -> BinaryStatus(
-                source = BinarySource.BUNDLED,
-                toolType = ToolType.CHECKRA1N,
-                shortLabel = "Встроенный (checkra1n)",
-                sourcePath = bundled.absolutePath,
-                sizeBytes = bundled.length(),
-                hasBundled = true,
-                hasCustom = hasCustom
-            )
-            else -> BinaryStatus(
-                source = BinarySource.NONE,
-                toolType = ToolType.CHECKRA1N,
-                shortLabel = "Не загружен",
-                sourcePath = null,
-                sizeBytes = 0L,
-                hasBundled = false,
-                hasCustom = false
-            )
         }
-    }
 
-    fun switchToBundled(): Boolean {
-        if (!bundledFile().exists()) return false
-        prefs.edit()
-            .putBoolean(KEY_USE_CUSTOM, false)
-            .remove(KEY_ACTIVE_PRESET)
-            .apply()
-        return true
+        return BinaryStatus(
+            source = BinarySource.NONE,
+            toolType = ToolType.CHECKRA1N,
+            shortLabel = "none",
+            sourcePath = null,
+            sizeBytes = 0L,
+            hasCustom = false
+        )
     }
 
     /**
@@ -396,7 +331,6 @@ class BinaryManager(private val context: Context) {
                 dest.setExecutable(true, false)
 
                 prefs.edit()
-                    .putBoolean(KEY_USE_CUSTOM, true)
                     .putString(KEY_ACTIVE_PRESET, preset.name)
                     .putString(KEY_CUSTOM_DISPLAY_NAME, preset.displayTitle)
                     .putString(KEY_CUSTOM_TOOL_TYPE, preset.toolType.name)
@@ -637,7 +571,6 @@ class BinaryManager(private val context: Context) {
             }
 
             prefs.edit()
-                .putBoolean(KEY_USE_CUSTOM, true)
                 .remove(KEY_ACTIVE_PRESET)
                 .putString(KEY_CUSTOM_DISPLAY_NAME, displayName ?: detectedType.displayName)
                 .putString(KEY_CUSTOM_TOOL_TYPE, detectedType.name)
@@ -707,7 +640,7 @@ class BinaryManager(private val context: Context) {
     suspend fun prepareForExecution(): Pair<String?, String> = withContext(Dispatchers.IO) {
         val status = getStatus()
         val src = status.sourcePath
-            ?: return@withContext Pair(null, "Бинарник не найден. Загрузите ARM64 бинарник checkra1n или palera1n.")
+            ?: return@withContext Pair(null, "Binary not found. Select or download an ARM64 binary first.")
 
         val escapedSrc = src.replace("'", "'\\''")
         val tmpRuntime = "${RUNTIME_PATH}.new"
@@ -715,12 +648,9 @@ class BinaryManager(private val context: Context) {
         val cmd = "rm -f '$tmpRuntime' && cp -f '$escapedSrc' '$tmpRuntime' && chmod 755 '$tmpRuntime' && mv -f '$tmpRuntime' '$RUNTIME_PATH'"
         val res = RootShell.exec(cmd)
         if (!res.isSuccess) {
-            if (status.source == BinarySource.BUNDLED) {
-                return@withContext Pair(src, "Предупреждение: cp в /data/local/tmp не удался (${res.output}), запуск напрямую")
-            }
-            return@withContext Pair(null, "Не удалось подготовить бинарник в $RUNTIME_PATH: ${res.output}")
+            return@withContext Pair(null, "Failed to stage binary at $RUNTIME_PATH: ${res.output}")
         }
 
-        Pair(RUNTIME_PATH, "Бинарник готов: ${status.shortLabel}")
+        Pair(RUNTIME_PATH, "Binary ready: ${status.shortLabel}")
     }
 }

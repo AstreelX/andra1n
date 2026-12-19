@@ -28,9 +28,7 @@
     <!-- Binary card -->
     <string name="bin_checking">BIN: checking...</string>
     <string name="bin_loaded">BIN: Loaded (%1$s)</string>
-    <string name="bin_bundled">BIN: Bundled (%1$s)</string>
     <string name="bin_missing">BIN: Not loaded</string>
-    <string name="btn_use_bundled">Bundled</string>
     <string name="btn_pick_binary">Select ARM64</string>
 
     <!-- Flags -->
@@ -73,7 +71,6 @@
     <string name="log_file_path">[APP] Log file: %1$s</string>
     <string name="log_root_ok">[APP] Root access confirmed (uid=0)</string>
     <string name="log_root_fail">[ERR] Root access denied! Magisk / KernelSU is required for OTG.</string>
-    <string name="log_switched_bundled">[APP] Switched to bundled binary (checkra1n)</string>
     <string name="log_usb_disconnected">[USB] Device disconnected</string>
     <string name="log_pongo_restart">[APP] Device in PongoOS (%1$s) — restarting %2$s to boot...</string>
     <string name="log_pongo_direct_launch">[APP] PongoOS detected (%1$s) — launching %2$s directly from PongoOS...</string>
@@ -117,7 +114,7 @@
     <string name="bin_err_import">Import error: %1$s</string>
     <string name="bin_err_download_http">Download failed (HTTP %1$d)</string>
     <string name="bin_err_download_generic">Download error: %1$s</string>
-    <string name="bin_err_hash_mismatch">SHA-256 verification failed for %1$s after %2$d attempts — file discarded</string>
+    <string name="bin_err_hash_mismatch">SHA-256 verification failed for %1$s after %2$d attempts — file discarded. Try updating the app</string>
     <string name="log_tmp_warn">[WARN] Failed to create /tmp (%1$s) — palera1n may fail to write Pongo.bin</string>
     <string name="log_downloading_bin">[APP] Downloading %1$s...</string>
     <string name="log_download_hash_retry">[WARN] SHA-256 mismatch for %1$s — re-downloading (%2$d/%3$d)...</string>

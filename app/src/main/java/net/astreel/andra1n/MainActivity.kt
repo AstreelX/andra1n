@@ -38,7 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.astreel.andra1n.core.AppleUsbDetector
 import net.astreel.andra1n.core.BinaryManager
-import net.astreel.andra1n.core.Checkra1nRunner
+import net.astreel.andra1n.core.ToolRunner
 import net.astreel.andra1n.core.DiagnosticLogger
 import net.astreel.andra1n.core.LocaleHelper
 import net.astreel.andra1n.core.LogStore
@@ -56,7 +56,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvUsbStatus: TextView
     private lateinit var btnRefreshUsb: TextView
     private lateinit var tvBinaryStatus: TextView
-    private lateinit var btnUseBundled: TextView
     private lateinit var btnPickBinary: TextView
     private lateinit var tvCommandPreview: TextView
 
@@ -84,7 +83,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binaryManager: BinaryManager
     private lateinit var diagLogger: DiagnosticLogger
-    private val runner = Checkra1nRunner()
+    private val runner = ToolRunner()
 
     private var hasRoot = false
     private var isA10A11Dfu = false
@@ -305,7 +304,6 @@ class MainActivity : AppCompatActivity() {
         tvUsbStatus = findViewById(R.id.tvUsbStatus)
         btnRefreshUsb = findViewById(R.id.btnRefreshUsb)
         tvBinaryStatus = findViewById(R.id.tvBinaryStatus)
-        btnUseBundled = findViewById(R.id.btnUseBundled)
         btnPickBinary = findViewById(R.id.btnPickBinary)
         tvCommandPreview = findViewById(R.id.tvCommandPreview)
 
@@ -362,18 +360,11 @@ class MainActivity : AppCompatActivity() {
             showBinaryActionSheet()
         }
 
-        btnUseBundled.setOnClickListener {
-            if (binaryManager.switchToBundled()) {
-                refreshBinaryStatus()
-                appendLogRes(R.string.log_switched_bundled, LogType.INFO)
-            }
-        }
-
         val flagChangeListener = { _: Any?, _: Boolean ->
             updateCommandPreview()
             diagLogger.log(
                 "UI",
-                "Flags changed (${currentToolType.displayName}): ${Checkra1nRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
+                "Flags changed (${currentToolType.displayName}): ${ToolRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
             )
         }
         cbFlagVerboseLog.setOnCheckedChangeListener(flagChangeListener)
@@ -390,7 +381,7 @@ class MainActivity : AppCompatActivity() {
             updateCommandPreview()
             diagLogger.log(
                 "UI",
-                "Flags changed (${currentToolType.displayName}): ${Checkra1nRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
+                "Flags changed (${currentToolType.displayName}): ${ToolRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
             )
         }
 
@@ -402,7 +393,7 @@ class MainActivity : AppCompatActivity() {
             updateCommandPreview()
             diagLogger.log(
                 "UI",
-                "Flags changed (${currentToolType.displayName}): ${Checkra1nRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
+                "Flags changed (${currentToolType.displayName}): ${ToolRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
             )
         }
 
@@ -414,7 +405,7 @@ class MainActivity : AppCompatActivity() {
             updateCommandPreview()
             diagLogger.log(
                 "UI",
-                "Flags changed (${currentToolType.displayName}): ${Checkra1nRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
+                "Flags changed (${currentToolType.displayName}): ${ToolRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
             )
         }
 
@@ -711,10 +702,6 @@ class MainActivity : AppCompatActivity() {
                 tvBinaryStatus.text = getString(R.string.bin_loaded, status.toolType.displayName)
                 tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
             }
-            BinaryManager.BinarySource.BUNDLED -> {
-                tvBinaryStatus.text = getString(R.string.bin_bundled, status.toolType.displayName)
-                tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
-            }
             BinaryManager.BinarySource.NONE -> {
                 tvBinaryStatus.text = getString(R.string.bin_missing)
                 tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_red))
@@ -736,16 +723,10 @@ class MainActivity : AppCompatActivity() {
             resetDfuHint()
         }
 
-        btnUseBundled.visibility = if (status.hasBundled && status.source == BinaryManager.BinarySource.CUSTOM) {
-            View.VISIBLE
-        } else {
-            View.GONE
-        }
-
         updateCommandPreview()
     }
 
-    private fun currentRunConfig(): Checkra1nRunner.RunConfig = Checkra1nRunner.RunConfig(
+    private fun currentRunConfig(): ToolRunner.RunConfig = ToolRunner.RunConfig(
         toolType = currentToolType,
         verboseLogging = cbFlagVerboseLog.isChecked,
         verboseBoot = cbFlagVerboseBoot.isChecked,
@@ -758,7 +739,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun updateCommandPreview() {
-        val args = Checkra1nRunner.buildArgs(currentRunConfig())
+        val args = ToolRunner.buildArgs(currentRunConfig())
         tvCommandPreview.text = "CMD: ${currentToolType.displayName} ${args.joinToString(" ")}"
     }
 
@@ -1058,7 +1039,7 @@ class MainActivity : AppCompatActivity() {
                 if (currentToolType == BinaryManager.ToolType.PALERA1N && runConfig.palera1nRootful) {
                     pendingRootfulRecoveryExit = true
                 }
-                val args = Checkra1nRunner.buildArgs(runConfig)
+                val args = ToolRunner.buildArgs(runConfig)
                 appendLogRaw("----------------------------------------", LogType.NORMAL)
                 appendLogRaw(
                     "[RUN] ${currentToolType.displayName} ${args.joinToString(" ")} (attempt=$autoRestartAttempt, usb=${currentDevice.mode}/${currentDevice.hexPid})",
