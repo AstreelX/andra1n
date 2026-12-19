@@ -36,8 +36,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import net.astreel.andra1n.core.AppleDeviceParser
 import net.astreel.andra1n.core.AppleUsbDetector
 import net.astreel.andra1n.core.BinaryManager
+import net.astreel.andra1n.core.DetectedDevice
+import net.astreel.andra1n.core.DeviceMode
 import net.astreel.andra1n.core.PresetBinary
 import net.astreel.andra1n.core.ToolType
 import net.astreel.andra1n.core.ToolRunner
@@ -90,7 +93,7 @@ class MainActivity : AppCompatActivity() {
     private var hasRoot = false
     private var isA10A11Dfu = false
     private var currentToolType = ToolType.CHECKRA1N
-    private var currentDevice = AppleUsbDetector.DetectedDevice(AppleUsbDetector.DeviceMode.DISCONNECTED)
+    private var currentDevice = DetectedDevice(DeviceMode.DISCONNECTED)
     private var jailbreakJob: Job? = null
     private var usbPollJob: Job? = null
     private var dfuTimerJob: Job? = null
@@ -465,14 +468,14 @@ class MainActivity : AppCompatActivity() {
         tvDfuHint.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
     }
 
-    private fun localizedModeTitle(mode: AppleUsbDetector.DeviceMode): String = when (mode) {
-        AppleUsbDetector.DeviceMode.DISCONNECTED -> getString(R.string.mode_disconnected)
-        AppleUsbDetector.DeviceMode.DFU -> getString(R.string.mode_dfu)
-        AppleUsbDetector.DeviceMode.PWNDFU -> getString(R.string.mode_pwndfu)
-        AppleUsbDetector.DeviceMode.RECOVERY -> getString(R.string.mode_recovery)
-        AppleUsbDetector.DeviceMode.NORMAL -> getString(R.string.mode_normal)
-        AppleUsbDetector.DeviceMode.PONGO -> getString(R.string.mode_pongo)
-        AppleUsbDetector.DeviceMode.WTF -> getString(R.string.mode_wtf)
+    private fun localizedModeTitle(mode: DeviceMode): String = when (mode) {
+        DeviceMode.DISCONNECTED -> getString(R.string.mode_disconnected)
+        DeviceMode.DFU -> getString(R.string.mode_dfu)
+        DeviceMode.PWNDFU -> getString(R.string.mode_pwndfu)
+        DeviceMode.RECOVERY -> getString(R.string.mode_recovery)
+        DeviceMode.NORMAL -> getString(R.string.mode_normal)
+        DeviceMode.PONGO -> getString(R.string.mode_pongo)
+        DeviceMode.WTF -> getString(R.string.mode_wtf)
     }
 
     private fun checkRootAndUsb(logInit: Boolean) {
@@ -543,23 +546,23 @@ class MainActivity : AppCompatActivity() {
             type == ToolType.PALERA1N ||
             type == ToolType.GASTER
 
-    private fun updateUsbStatusView(detected: AppleUsbDetector.DetectedDevice): String {
+    private fun updateUsbStatusView(detected: DetectedDevice): String {
         val colorRes = when (detected.mode) {
-            AppleUsbDetector.DeviceMode.DFU,
-            AppleUsbDetector.DeviceMode.PWNDFU,
-            AppleUsbDetector.DeviceMode.PONGO -> R.color.accent_green
-            AppleUsbDetector.DeviceMode.RECOVERY,
-            AppleUsbDetector.DeviceMode.NORMAL,
-            AppleUsbDetector.DeviceMode.WTF -> R.color.accent_amber
-            AppleUsbDetector.DeviceMode.DISCONNECTED -> R.color.text_secondary
+            DeviceMode.DFU,
+            DeviceMode.PWNDFU,
+            DeviceMode.PONGO -> R.color.accent_green
+            DeviceMode.RECOVERY,
+            DeviceMode.NORMAL,
+            DeviceMode.WTF -> R.color.accent_amber
+            DeviceMode.DISCONNECTED -> R.color.text_secondary
         }
 
         val modeTitle = localizedModeTitle(detected.mode)
         val label = when (detected.mode) {
-            AppleUsbDetector.DeviceMode.DFU -> getString(R.string.usb_dfu_ready, detected.hexPid)
-            AppleUsbDetector.DeviceMode.PWNDFU -> getString(R.string.usb_pwndfu_ready, detected.hexPid, detected.pwndTag ?: "PWND")
-            AppleUsbDetector.DeviceMode.PONGO -> getString(R.string.usb_pongo, detected.hexPid)
-            AppleUsbDetector.DeviceMode.DISCONNECTED -> getString(R.string.usb_waiting_dfu)
+            DeviceMode.DFU -> getString(R.string.usb_dfu_ready, detected.hexPid)
+            DeviceMode.PWNDFU -> getString(R.string.usb_pwndfu_ready, detected.hexPid, detected.pwndTag ?: "PWND")
+            DeviceMode.PONGO -> getString(R.string.usb_pongo, detected.hexPid)
+            DeviceMode.DISCONNECTED -> getString(R.string.usb_waiting_dfu)
             else -> getString(R.string.usb_need_dfu, modeTitle, detected.hexPid)
         }
 
@@ -606,7 +609,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (waitingForDfuToLaunch && !runner.isRunning) {
                 waitingForDfuToLaunch = false
-                if (isPwnOnlyMode(currentToolType) && detected.mode == AppleUsbDetector.DeviceMode.PWNDFU) {
+                if (isPwnOnlyMode(currentToolType) && detected.mode == DeviceMode.PWNDFU) {
                     appendLogRes(R.string.log_gaster_already_pwndfu, LogType.SUCCESS, detected.pwndTag ?: "PWND")
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     setRunningUi(false)
@@ -616,18 +619,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } else if (waitingForDfuToLaunch && !runner.isRunning && dfuTimerJob?.isActive != true &&
-            (detected.mode == AppleUsbDetector.DeviceMode.NORMAL ||
-                detected.mode == AppleUsbDetector.DeviceMode.RECOVERY)
+            (detected.mode == DeviceMode.NORMAL ||
+                detected.mode == DeviceMode.RECOVERY)
         ) {
             // Если во время ожидания DFU подключили устройство в Normal/Recovery — сразу запускаем таймер
-            val fromNormal = detected.mode == AppleUsbDetector.DeviceMode.NORMAL
+            val fromNormal = detected.mode == DeviceMode.NORMAL
             appendLogRes(R.string.log_dfu_wait_launch, LogType.WARN, modeTitle)
             startDfuTimer(autoTriggered = true, fromNormalMode = fromNormal)
         }
 
         if (runner.isRunning &&
             (currentToolType == ToolType.CHECKRA1N || currentToolType == ToolType.PALERA1N) &&
-            detected.mode == AppleUsbDetector.DeviceMode.PONGO &&
+            detected.mode == DeviceMode.PONGO &&
             !reachedBootStage &&
             !launchedDirectlyFromPongo &&
             currentAutoRestartAttempt == 0
@@ -637,14 +640,14 @@ class MainActivity : AppCompatActivity() {
 
         // Автовывод из Recovery (palera1n -n), если устройство попало в Recovery после rootful-попытки
         if (!runner.isRunning && jailbreakJob?.isActive != true && !waitingForDfuToLaunch) {
-            if (detected.mode == AppleUsbDetector.DeviceMode.NORMAL) {
+            if (detected.mode == DeviceMode.NORMAL) {
                 pendingRootfulRecoveryExit = false
             } else if (pendingRootfulRecoveryExit &&
                 !isAutoExitingRecovery &&
                 dfuTimerJob?.isActive != true &&
                 hasRoot &&
                 currentToolType == ToolType.PALERA1N &&
-                detected.mode == AppleUsbDetector.DeviceMode.RECOVERY
+                detected.mode == DeviceMode.RECOVERY
             ) {
                 pendingRootfulRecoveryExit = false
                 triggerAutoExitRecovery()
@@ -665,10 +668,10 @@ class MainActivity : AppCompatActivity() {
                 val extra = if (extraParts.isNotEmpty()) " [${extraParts.joinToString(" · ")}]" else ""
                 appendLogRaw(
                     "[USB] $modeTitle (${detected.hexPid})$extra",
-                    if (detected.isAnyDfu || detected.mode == AppleUsbDetector.DeviceMode.PONGO) LogType.SUCCESS else LogType.WARN,
+                    if (detected.isAnyDfu || detected.mode == DeviceMode.PONGO) LogType.SUCCESS else LogType.WARN,
                     writeToFile = false
                 )
-            } else if (prevMode != AppleUsbDetector.DeviceMode.DISCONNECTED) {
+            } else if (prevMode != DeviceMode.DISCONNECTED) {
                 appendLogRes(R.string.log_usb_disconnected, LogType.NORMAL, writeToFile = false)
             }
         }
@@ -681,7 +684,7 @@ class MainActivity : AppCompatActivity() {
             delay(2500)
             if (runner.isRunning &&
                 !reachedBootStage &&
-                currentDevice.mode == AppleUsbDetector.DeviceMode.PONGO &&
+                currentDevice.mode == DeviceMode.PONGO &&
                 currentAutoRestartAttempt == 0
             ) {
                 appendLogRes(R.string.log_pongo_restart, LogType.WARN, currentDevice.hexPid, currentToolType.displayName)
@@ -995,10 +998,10 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 if (autoRestartAttempt == 0 &&
-                    (currentDevice.mode == AppleUsbDetector.DeviceMode.NORMAL ||
-                        currentDevice.mode == AppleUsbDetector.DeviceMode.RECOVERY)
+                    (currentDevice.mode == DeviceMode.NORMAL ||
+                        currentDevice.mode == DeviceMode.RECOVERY)
                 ) {
-                    val fromNormal = currentDevice.mode == AppleUsbDetector.DeviceMode.NORMAL
+                    val fromNormal = currentDevice.mode == DeviceMode.NORMAL
                     waitingForDfuToLaunch = true
                     enteredDfuWait = true
                     setRunningUi(true, waitingDfu = true)
@@ -1011,7 +1014,7 @@ class MainActivity : AppCompatActivity() {
                 // Если устройство уже в pwnDFU и выбран pwn-only режим (gaster pwn / a6barking / a6meowing / primepwn) — пропускаем
                 if (autoRestartAttempt == 0 &&
                     isPwnOnlyMode(currentToolType) &&
-                    currentDevice.mode == AppleUsbDetector.DeviceMode.PWNDFU
+                    currentDevice.mode == DeviceMode.PWNDFU
                 ) {
                     appendLogRaw("----------------------------------------", LogType.NORMAL)
                     appendLogRes(R.string.log_gaster_already_pwndfu, LogType.SUCCESS, currentDevice.pwndTag ?: "PWND")
@@ -1048,22 +1051,22 @@ class MainActivity : AppCompatActivity() {
                     LogType.INFO
                 )
 
-                val launchedFromPongo = currentDevice.mode == AppleUsbDetector.DeviceMode.PONGO &&
+                val launchedFromPongo = currentDevice.mode == DeviceMode.PONGO &&
                     currentToolType == ToolType.PALERA1N
                 launchedDirectlyFromPongo = launchedFromPongo
                 if (autoRestartAttempt == 0 &&
-                    currentDevice.mode == AppleUsbDetector.DeviceMode.PONGO &&
+                    currentDevice.mode == DeviceMode.PONGO &&
                     (currentToolType == ToolType.PALERA1N || currentToolType == ToolType.CHECKRA1N)
                 ) {
                     appendLogRes(R.string.log_pongo_direct_launch, LogType.SUCCESS, currentDevice.hexPid, currentToolType.displayName)
                 } else if (autoRestartAttempt == 0 &&
                     currentToolType == ToolType.PALERA1N &&
-                    currentDevice.mode == AppleUsbDetector.DeviceMode.PWNDFU
+                    currentDevice.mode == DeviceMode.PWNDFU
                 ) {
                     appendLogRes(R.string.log_palera1n_pwndfu_warn, LogType.WARN, currentDevice.pwndTag ?: "PWND")
                 } else if (autoRestartAttempt == 0 &&
                     !currentDevice.isAnyDfu &&
-                    currentDevice.mode != AppleUsbDetector.DeviceMode.PONGO
+                    currentDevice.mode != DeviceMode.PONGO
                 ) {
                     appendLogRes(R.string.log_waiting_dfu_generic, LogType.WARN)
                 }
@@ -1131,8 +1134,7 @@ class MainActivity : AppCompatActivity() {
         job.start()
     }
 
-    private fun isA7Cpid(cpid: String?): Boolean =
-        cpid.equals("8960", ignoreCase = true) || cpid.equals("8965", ignoreCase = true)
+    private fun isA7Cpid(cpid: String?): Boolean = AppleDeviceParser.isA7Cpid(cpid)
 
     /**
      * Отличает отладочный вывод LIBUSB_DEBUG=4 (пишется только в txt-лог) от обычных строк утилиты.
@@ -1331,7 +1333,7 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 when (detected.mode) {
-                    AppleUsbDetector.DeviceMode.PONGO -> {
+                    DeviceMode.PONGO -> {
                         if (currentAutoRestartAttempt < 2) {
                             appendLogRes(R.string.log_pongo_restart, LogType.WARN, detected.hexPid, currentToolType.displayName)
                             lifecycleScope.launch {
@@ -1341,7 +1343,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    AppleUsbDetector.DeviceMode.RECOVERY -> {
+                    DeviceMode.RECOVERY -> {
                         appendLogRes(R.string.log_pongo_fallback_recovery, LogType.WARN)
                         // Останавливаем зависший palera1n, чтобы UI сразу отразил Recovery и освободил USB
                         lifecycleScope.launch {
@@ -1383,7 +1385,7 @@ class MainActivity : AppCompatActivity() {
                         AppleUsbDetector.rememberDevicePath(detected.devicePath)
                     }
                     updateUsbStatusView(detected)
-                    if (detected.mode == AppleUsbDetector.DeviceMode.PONGO) {
+                    if (detected.mode == DeviceMode.PONGO) {
                         pongoFound = true
                         diagLogger.log(
                             "PONGO",
@@ -1419,14 +1421,14 @@ class MainActivity : AppCompatActivity() {
                     runner.stop()
                     // Ждём возврата устройства на USB (до 5 сек) и проверяем pwnDFU через sysfs
                     val found = waitForAnyDfuDevice(maxWaitMs = 5000L)
-                    if (found && currentDevice.mode == AppleUsbDetector.DeviceMode.PWNDFU) {
+                    if (found && currentDevice.mode == DeviceMode.PWNDFU) {
                         gasterCompleted = true
                         appendLogRes(
                             R.string.log_gaster_pwndfu_success,
                             LogType.SUCCESS,
                             currentDevice.pwndTag ?: "PWND"
                         )
-                    } else if (found && currentDevice.mode == AppleUsbDetector.DeviceMode.DFU && currentAutoRestartAttempt < 2) {
+                    } else if (found && currentDevice.mode == DeviceMode.DFU && currentAutoRestartAttempt < 2) {
                         startJailbreak(autoRestartAttempt = currentAutoRestartAttempt + 1)
                     }
                 }
@@ -1449,14 +1451,14 @@ class MainActivity : AppCompatActivity() {
                 lifecycleScope.launch {
                     runner.stop()
                     val found = waitForAnyDfuDevice(maxWaitMs = 4000L)
-                    if (found && currentDevice.mode == AppleUsbDetector.DeviceMode.PWNDFU) {
+                    if (found && currentDevice.mode == DeviceMode.PWNDFU) {
                         gasterCompleted = true
                         appendLogRes(
                             R.string.log_gaster_pwndfu_success,
                             LogType.SUCCESS,
                             currentDevice.pwndTag ?: "PWND"
                         )
-                    } else if (found && currentDevice.mode == AppleUsbDetector.DeviceMode.DFU) {
+                    } else if (found && currentDevice.mode == DeviceMode.DFU) {
                         startJailbreak(autoRestartAttempt = nextAttempt)
                     }
                 }
@@ -1606,7 +1608,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startDfuTimer(
         autoTriggered: Boolean,
-        fromNormalMode: Boolean = (currentDevice.mode == AppleUsbDetector.DeviceMode.NORMAL)
+        fromNormalMode: Boolean = (currentDevice.mode == DeviceMode.NORMAL)
     ) {
         dfuTimerJob?.cancel()
 
