@@ -8,7 +8,7 @@ class ToolRunnerTest {
     @Test
     fun `buildArgs for checkra1n default uses cli flag`() {
         val args = ToolRunner.buildArgs(
-            ToolRunner.RunConfig(toolType = BinaryManager.ToolType.CHECKRA1N)
+            ToolRunner.RunConfig(toolType = ToolType.CHECKRA1N)
         )
         assertEquals(listOf("-c"), args)
     }
@@ -17,7 +17,7 @@ class ToolRunnerTest {
     fun `buildArgs for checkra1n includes all enabled flags in order`() {
         val args = ToolRunner.buildArgs(
             ToolRunner.RunConfig(
-                toolType = BinaryManager.ToolType.CHECKRA1N,
+                toolType = ToolType.CHECKRA1N,
                 verboseLogging = true,
                 verboseBoot = true,
                 safeMode = true,
@@ -30,7 +30,7 @@ class ToolRunnerTest {
     @Test
     fun `buildArgs for palera1n rootless by default`() {
         val args = ToolRunner.buildArgs(
-            ToolRunner.RunConfig(toolType = BinaryManager.ToolType.PALERA1N)
+            ToolRunner.RunConfig(toolType = ToolType.PALERA1N)
         )
         assertEquals(listOf("-l"), args)
     }
@@ -39,7 +39,7 @@ class ToolRunnerTest {
     fun `buildArgs for palera1n rootful with create fakefs`() {
         val args = ToolRunner.buildArgs(
             ToolRunner.RunConfig(
-                toolType = BinaryManager.ToolType.PALERA1N,
+                toolType = ToolType.PALERA1N,
                 palera1nRootful = true,
                 palera1nCreateFakefs = true
             )
@@ -51,7 +51,7 @@ class ToolRunnerTest {
     fun `buildArgs for palera1n rootful partial fakefs takes precedence over create fakefs`() {
         val args = ToolRunner.buildArgs(
             ToolRunner.RunConfig(
-                toolType = BinaryManager.ToolType.PALERA1N,
+                toolType = ToolType.PALERA1N,
                 palera1nRootful = true,
                 palera1nCreateFakefs = true,
                 palera1nPartialFakefs = true,
@@ -65,7 +65,7 @@ class ToolRunnerTest {
     fun `buildArgs for palera1n rootless ignores fakefs flags`() {
         val args = ToolRunner.buildArgs(
             ToolRunner.RunConfig(
-                toolType = BinaryManager.ToolType.PALERA1N,
+                toolType = ToolType.PALERA1N,
                 palera1nRootful = false,
                 palera1nCreateFakefs = true,
                 palera1nPartialFakefs = true
@@ -79,13 +79,13 @@ class ToolRunnerTest {
         assertEquals(
             listOf("pwn"),
             ToolRunner.buildArgs(
-                ToolRunner.RunConfig(toolType = BinaryManager.ToolType.GASTER, gasterReset = false)
+                ToolRunner.RunConfig(toolType = ToolType.GASTER, gasterReset = false)
             )
         )
         assertEquals(
             listOf("reset"),
             ToolRunner.buildArgs(
-                ToolRunner.RunConfig(toolType = BinaryManager.ToolType.GASTER, gasterReset = true)
+                ToolRunner.RunConfig(toolType = ToolType.GASTER, gasterReset = true)
             )
         )
     }
@@ -93,9 +93,9 @@ class ToolRunnerTest {
     @Test
     fun `buildArgs for argumentless pwn tools returns empty list`() {
         val tools = listOf(
-            BinaryManager.ToolType.PRIMEPWN,
-            BinaryManager.ToolType.A6BARKING,
-            BinaryManager.ToolType.A6MEOWING
+            ToolType.PRIMEPWN,
+            ToolType.A6BARKING,
+            ToolType.A6MEOWING
         )
         for (tool in tools) {
             assertEquals(

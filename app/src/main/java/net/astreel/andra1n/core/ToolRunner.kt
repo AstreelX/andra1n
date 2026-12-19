@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
 open class ToolRunner {
 
     data class RunConfig(
-        val toolType: BinaryManager.ToolType = BinaryManager.ToolType.CHECKRA1N,
+        val toolType: ToolType = ToolType.CHECKRA1N,
         // Общие флаги
         val verboseLogging: Boolean = false,
         val verboseBoot: Boolean = false,
@@ -35,7 +35,7 @@ open class ToolRunner {
 
         fun buildArgs(config: RunConfig): List<String> {
             return when (config.toolType) {
-                BinaryManager.ToolType.CHECKRA1N -> {
+                ToolType.CHECKRA1N -> {
                     val args = mutableListOf("-c")
                     if (config.verboseLogging) args.add("-v")
                     if (config.verboseBoot) args.add("-V")
@@ -43,7 +43,7 @@ open class ToolRunner {
                     if (config.forceRevert) args.add("--force-revert")
                     args
                 }
-                BinaryManager.ToolType.PALERA1N -> {
+                ToolType.PALERA1N -> {
                     val args = mutableListOf<String>()
                     if (config.palera1nRootful) {
                         args.add("-f")
@@ -61,12 +61,12 @@ open class ToolRunner {
                     if (config.forceRevert) args.add("--force-revert")
                     args
                 }
-                BinaryManager.ToolType.GASTER -> {
+                ToolType.GASTER -> {
                     listOf(if (config.gasterReset) "reset" else "pwn")
                 }
-                BinaryManager.ToolType.A6BARKING,
-                BinaryManager.ToolType.A6MEOWING,
-                BinaryManager.ToolType.PRIMEPWN -> {
+                ToolType.A6BARKING,
+                ToolType.A6MEOWING,
+                ToolType.PRIMEPWN -> {
                     emptyList()
                 }
             }

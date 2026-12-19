@@ -38,6 +38,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.astreel.andra1n.core.AppleUsbDetector
 import net.astreel.andra1n.core.BinaryManager
+import net.astreel.andra1n.core.PresetBinary
+import net.astreel.andra1n.core.ToolType
 import net.astreel.andra1n.core.ToolRunner
 import net.astreel.andra1n.core.DiagnosticLogger
 import net.astreel.andra1n.core.LocaleHelper
@@ -87,7 +89,7 @@ class MainActivity : AppCompatActivity() {
 
     private var hasRoot = false
     private var isA10A11Dfu = false
-    private var currentToolType = BinaryManager.ToolType.CHECKRA1N
+    private var currentToolType = ToolType.CHECKRA1N
     private var currentDevice = AppleUsbDetector.DetectedDevice(AppleUsbDetector.DeviceMode.DISCONNECTED)
     private var jailbreakJob: Job? = null
     private var usbPollJob: Job? = null
@@ -519,27 +521,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun isLegacyHomeButtonPwnTool(type: BinaryManager.ToolType): Boolean =
-        type == BinaryManager.ToolType.PRIMEPWN ||
-            type == BinaryManager.ToolType.A6BARKING ||
-            type == BinaryManager.ToolType.A6MEOWING
+    private fun isLegacyHomeButtonPwnTool(type: ToolType): Boolean =
+        type == ToolType.PRIMEPWN ||
+            type == ToolType.A6BARKING ||
+            type == ToolType.A6MEOWING
 
-    private fun isPwnOnlyMode(type: BinaryManager.ToolType): Boolean = when (type) {
-        BinaryManager.ToolType.GASTER -> !cbFlagGasterReset.isChecked
-        BinaryManager.ToolType.PRIMEPWN,
-        BinaryManager.ToolType.A6BARKING,
-        BinaryManager.ToolType.A6MEOWING -> true
-        BinaryManager.ToolType.CHECKRA1N,
-        BinaryManager.ToolType.PALERA1N -> false
+    private fun isPwnOnlyMode(type: ToolType): Boolean = when (type) {
+        ToolType.GASTER -> !cbFlagGasterReset.isChecked
+        ToolType.PRIMEPWN,
+        ToolType.A6BARKING,
+        ToolType.A6MEOWING -> true
+        ToolType.CHECKRA1N,
+        ToolType.PALERA1N -> false
     }
 
-    private fun needsDfuBeforeLaunch(type: BinaryManager.ToolType): Boolean =
-        type == BinaryManager.ToolType.GASTER || isLegacyHomeButtonPwnTool(type)
+    private fun needsDfuBeforeLaunch(type: ToolType): Boolean =
+        type == ToolType.GASTER || isLegacyHomeButtonPwnTool(type)
 
-    private fun needsPrecreatedUsbNodes(type: BinaryManager.ToolType): Boolean =
-        type == BinaryManager.ToolType.CHECKRA1N ||
-            type == BinaryManager.ToolType.PALERA1N ||
-            type == BinaryManager.ToolType.GASTER
+    private fun needsPrecreatedUsbNodes(type: ToolType): Boolean =
+        type == ToolType.CHECKRA1N ||
+            type == ToolType.PALERA1N ||
+            type == ToolType.GASTER
 
     private fun updateUsbStatusView(detected: AppleUsbDetector.DetectedDevice): String {
         val colorRes = when (detected.mode) {
@@ -624,7 +626,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (runner.isRunning &&
-            (currentToolType == BinaryManager.ToolType.CHECKRA1N || currentToolType == BinaryManager.ToolType.PALERA1N) &&
+            (currentToolType == ToolType.CHECKRA1N || currentToolType == ToolType.PALERA1N) &&
             detected.mode == AppleUsbDetector.DeviceMode.PONGO &&
             !reachedBootStage &&
             !launchedDirectlyFromPongo &&
@@ -641,7 +643,7 @@ class MainActivity : AppCompatActivity() {
                 !isAutoExitingRecovery &&
                 dfuTimerJob?.isActive != true &&
                 hasRoot &&
-                currentToolType == BinaryManager.ToolType.PALERA1N &&
+                currentToolType == ToolType.PALERA1N &&
                 detected.mode == AppleUsbDetector.DeviceMode.RECOVERY
             ) {
                 pendingRootfulRecoveryExit = false
@@ -708,10 +710,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val isGaster = status.isReady && status.toolType == BinaryManager.ToolType.GASTER
+        val isGaster = status.isReady && status.toolType == ToolType.GASTER
         val isLegacyPwn = status.isReady && isLegacyHomeButtonPwnTool(status.toolType)
         layoutCommonJbFlags.visibility = if (isGaster || isLegacyPwn) View.GONE else View.VISIBLE
-        layoutPalera1nFlags.visibility = if (status.isReady && status.toolType == BinaryManager.ToolType.PALERA1N) {
+        layoutPalera1nFlags.visibility = if (status.isReady && status.toolType == ToolType.PALERA1N) {
             View.VISIBLE
         } else {
             View.GONE
@@ -761,7 +763,7 @@ class MainActivity : AppCompatActivity() {
         fun bindPresetRow(
             rowId: Int,
             badgeId: Int,
-            preset: BinaryManager.PresetBinary
+            preset: PresetBinary
         ) {
             val row = dialog.findViewById<View>(rowId)
             val badge = dialog.findViewById<TextView>(badgeId)
@@ -802,11 +804,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        bindPresetRow(R.id.itemPresetPrimepwn, R.id.tvBadgePrimepwn, BinaryManager.PresetBinary.PRIMEPWN)
-        bindPresetRow(R.id.itemPresetA6Barking, R.id.tvBadgeA6Barking, BinaryManager.PresetBinary.A6BARKING)
-        bindPresetRow(R.id.itemPresetGaster, R.id.tvBadgeGaster, BinaryManager.PresetBinary.GASTER)
-        bindPresetRow(R.id.itemPresetCheckra1n, R.id.tvBadgeCheckra1n, BinaryManager.PresetBinary.CHECKRA1N)
-        bindPresetRow(R.id.itemPresetPalera1n, R.id.tvBadgePalera1n, BinaryManager.PresetBinary.PALERA1N)
+        bindPresetRow(R.id.itemPresetPrimepwn, R.id.tvBadgePrimepwn, PresetBinary.PRIMEPWN)
+        bindPresetRow(R.id.itemPresetA6Barking, R.id.tvBadgeA6Barking, PresetBinary.A6BARKING)
+        bindPresetRow(R.id.itemPresetGaster, R.id.tvBadgeGaster, PresetBinary.GASTER)
+        bindPresetRow(R.id.itemPresetCheckra1n, R.id.tvBadgeCheckra1n, PresetBinary.CHECKRA1N)
+        bindPresetRow(R.id.itemPresetPalera1n, R.id.tvBadgePalera1n, PresetBinary.PALERA1N)
 
         dialog.findViewById<View>(R.id.itemPickLocalFile).setOnClickListener {
             dialog.dismiss()
@@ -821,7 +823,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun downloadPresetBinary(preset: BinaryManager.PresetBinary) {
+    private fun downloadPresetBinary(preset: PresetBinary) {
         if (isDownloadingBinary) return
         isDownloadingBinary = true
         btnPickBinary.isEnabled = false
@@ -1031,12 +1033,12 @@ class MainActivity : AppCompatActivity() {
 
                 val (tmpOk, tmpReport) = RootShell.ensureTmpDir()
                 diagLogger.log("ENV_TMP", tmpReport)
-                if (!tmpOk && currentToolType == BinaryManager.ToolType.PALERA1N) {
+                if (!tmpOk && currentToolType == ToolType.PALERA1N) {
                     appendLogRes(R.string.log_tmp_warn, LogType.WARN, tmpReport)
                 }
 
                 val runConfig = currentRunConfig()
-                if (currentToolType == BinaryManager.ToolType.PALERA1N && runConfig.palera1nRootful) {
+                if (currentToolType == ToolType.PALERA1N && runConfig.palera1nRootful) {
                     pendingRootfulRecoveryExit = true
                 }
                 val args = ToolRunner.buildArgs(runConfig)
@@ -1047,15 +1049,15 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 val launchedFromPongo = currentDevice.mode == AppleUsbDetector.DeviceMode.PONGO &&
-                    currentToolType == BinaryManager.ToolType.PALERA1N
+                    currentToolType == ToolType.PALERA1N
                 launchedDirectlyFromPongo = launchedFromPongo
                 if (autoRestartAttempt == 0 &&
                     currentDevice.mode == AppleUsbDetector.DeviceMode.PONGO &&
-                    (currentToolType == BinaryManager.ToolType.PALERA1N || currentToolType == BinaryManager.ToolType.CHECKRA1N)
+                    (currentToolType == ToolType.PALERA1N || currentToolType == ToolType.CHECKRA1N)
                 ) {
                     appendLogRes(R.string.log_pongo_direct_launch, LogType.SUCCESS, currentDevice.hexPid, currentToolType.displayName)
                 } else if (autoRestartAttempt == 0 &&
-                    currentToolType == BinaryManager.ToolType.PALERA1N &&
+                    currentToolType == ToolType.PALERA1N &&
                     currentDevice.mode == AppleUsbDetector.DeviceMode.PWNDFU
                 ) {
                     appendLogRes(R.string.log_palera1n_pwndfu_warn, LogType.WARN, currentDevice.pwndTag ?: "PWND")
@@ -1081,12 +1083,12 @@ class MainActivity : AppCompatActivity() {
                     pongoReplugJob?.cancel()
                     pongoReplugJob = lifecycleScope.launch {
                         delay(650)
-                        if (runner.isRunning && !reachedBootStage && currentToolType == BinaryManager.ToolType.PALERA1N) {
+                        if (runner.isRunning && !reachedBootStage && currentToolType == ToolType.PALERA1N) {
                             appendLogRes(R.string.log_pongo_replug, LogType.INFO, currentToolType.displayName)
                             val ok = AppleUsbDetector.triggerAppleUsbHotplug()
                             diagLogger.log("PONGO", "Synthetic uevent (remove->add) result=$ok")
                             delay(3000)
-                            if (runner.isRunning && !reachedBootStage && currentToolType == BinaryManager.ToolType.PALERA1N) {
+                            if (runner.isRunning && !reachedBootStage && currentToolType == ToolType.PALERA1N) {
                                 appendLogRes(R.string.log_pongo_replug_manual_hint, LogType.WARN)
                             }
                         }
@@ -1171,7 +1173,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        val isRealBootStage = if (currentToolType == BinaryManager.ToolType.PALERA1N) {
+        val isRealBootStage = if (currentToolType == ToolType.PALERA1N) {
             lower.contains("booting kernel") ||
                 lower.contains("executing pongoos command: 'bootx'") ||
                 lower.contains("all done") ||
@@ -1192,7 +1194,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (currentToolType == BinaryManager.ToolType.GASTER) {
+        if (currentToolType == ToolType.GASTER) {
             if (lower.contains("unplug and replug")) {
                 gasterRequiresReplug = true
                 gasterPostPatchWatchdogJob?.cancel()
@@ -1234,7 +1236,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (currentToolType == BinaryManager.ToolType.CHECKRA1N) {
+        if (currentToolType == ToolType.CHECKRA1N) {
             if (lower.contains("all done") || lower.contains("ra1nmux: disconnected")) {
                 checkra1nAllDone = true
                 checkra1nBootStallJob?.cancel()
@@ -1243,7 +1245,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (currentToolType == BinaryManager.ToolType.PALERA1N) {
+        if (currentToolType == ToolType.PALERA1N) {
             if (lower.contains("booting pongoos")) {
                 schedulePongoStallCheck()
             } else if (lower.contains("found pongoos") || lower.contains("booting kernel")) {
@@ -1256,7 +1258,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (lower.contains("all done") || lower.contains("ra1nmux: disconnected") ||
-            (currentToolType == BinaryManager.ToolType.PALERA1N && (lower.contains("booted") || lower.contains("finished")))
+            (currentToolType == ToolType.PALERA1N && (lower.contains("booted") || lower.contains("finished")))
         ) {
             scheduleAutoStop()
         }
@@ -1293,7 +1295,7 @@ class MainActivity : AppCompatActivity() {
         if (checkra1nBootStallJob?.isActive == true) return
         checkra1nBootStallJob = lifecycleScope.launch {
             delay(15_000)
-            if (runner.isRunning && currentToolType == BinaryManager.ToolType.CHECKRA1N && !checkra1nAllDone) {
+            if (runner.isRunning && currentToolType == ToolType.CHECKRA1N && !checkra1nAllDone) {
                 val snap = AppleUsbDetector.collectUsbErrorSnapshot()
                 diagLogger.logBlock("DIAG_BOOT_STALL", "checkra1n: no All Done after 15s", snap)
                 val detected = AppleUsbDetector.detect(this@MainActivity, allowRootFallback = hasRoot, preferSysfs = true)
@@ -1309,7 +1311,7 @@ class MainActivity : AppCompatActivity() {
         pongoStallCheckJob?.cancel()
         pongoStallCheckJob = lifecycleScope.launch {
             delay(12_000)
-            if (runner.isRunning && currentToolType == BinaryManager.ToolType.PALERA1N && !reachedBootStage) {
+            if (runner.isRunning && currentToolType == ToolType.PALERA1N && !reachedBootStage) {
                 val snap = AppleUsbDetector.collectUsbErrorSnapshot()
                 diagLogger.logBlock("DIAG_PONGO_STALL", "No PongoOS after 12s", snap)
                 var detected = AppleUsbDetector.detect(this@MainActivity, allowRootFallback = hasRoot, preferSysfs = true)
@@ -1358,7 +1360,7 @@ class MainActivity : AppCompatActivity() {
         palera1nPongoRetryJob = lifecycleScope.launch {
             diagLogger.log("PONGO", "palera1n USB error ($errorLine), scheduling PongoOS recovery restart $nextAttempt/2")
             delay(700)
-            if (!runner.isRunning || reachedBootStage || currentToolType != BinaryManager.ToolType.PALERA1N) {
+            if (!runner.isRunning || reachedBootStage || currentToolType != ToolType.PALERA1N) {
                 return@launch
             }
             appendLogRes(R.string.log_pongo_libusb_retry, LogType.WARN, nextAttempt, 2)
@@ -1410,7 +1412,7 @@ class MainActivity : AppCompatActivity() {
             if (runner.isRunning &&
                 !gasterCompleted &&
                 !gasterRequiresReplug &&
-                currentToolType == BinaryManager.ToolType.GASTER
+                currentToolType == ToolType.GASTER
             ) {
                 appendLogRes(R.string.log_gaster_post_patch_restart, LogType.WARN)
                 lifecycleScope.launch {
@@ -1440,7 +1442,7 @@ class MainActivity : AppCompatActivity() {
             if (runner.isRunning &&
                 !gasterCompleted &&
                 !gasterReachedPatch &&
-                currentToolType == BinaryManager.ToolType.GASTER
+                currentToolType == ToolType.GASTER
             ) {
                 diagLogger.log("GASTER", "Stalled on Waiting for USB handle (>4500ms), auto-retry $nextAttempt/3")
                 appendLogRes(R.string.log_gaster_stall_retry, LogType.WARN, nextAttempt, 3)
