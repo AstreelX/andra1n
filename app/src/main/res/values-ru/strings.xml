@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">andra1n</string>
+
+    <!-- Шапка и бейджи -->
+    <string name="root_checking">ROOT: ...</string>
+    <string name="root_ok">ROOT: OK</string>
+    <string name="root_missing">ROOT: НЕТ</string>
+    <string name="lang_switch_label">RU</string>
+
+    <!-- Карточка USB -->
+    <string name="usb_waiting_dfu">USB: ожидание DFU...</string>
+    <string name="usb_dfu_ready">USB: DFU Mode (%1$s) — готов</string>
+    <string name="usb_pwndfu_ready">USB: pwnDFU (%1$s) %2$s</string>
+    <string name="usb_pongo">USB: PongoOS (%1$s) — готов</string>
+    <string name="usb_need_dfu">USB: %1$s (%2$s) — нужен DFU</string>
+    <string name="btn_refresh">Обновить</string>
+
+    <!-- Режимы устройства -->
+    <string name="mode_disconnected">Устройство не подключено</string>
+    <string name="mode_dfu">DFU Mode</string>
+    <string name="mode_pwndfu">pwnDFU Mode</string>
+    <string name="mode_recovery">Recovery Mode</string>
+    <string name="mode_normal">Normal Mode (iOS)</string>
+    <string name="mode_pongo">PongoOS / Checkra1n</string>
+    <string name="mode_wtf">WTF Mode</string>
+
+    <!-- Карточка бинарника -->
+    <string name="bin_checking">BIN: проверка...</string>
+    <string name="bin_loaded">BIN: Загружено (%1$s)</string>
+    <string name="bin_bundled">BIN: Встроенный (%1$s)</string>
+    <string name="bin_missing">BIN: Не загружен</string>
+    <string name="btn_use_bundled">Встроенный</string>
+    <string name="btn_pick_binary">Выбрать ARM64</string>
+
+    <!-- Флаги -->
+    <string name="flag_verbose_log">-v Verbose log</string>
+    <string name="flag_verbose_boot">-V Verbose boot</string>
+    <string name="flag_safe_mode">-s Safe Mode</string>
+    <string name="flag_force_revert">--force-revert</string>
+    <string name="flag_rootful">-f Rootful</string>
+    <string name="flag_create_fakefs">-c Create FakeFS</string>
+    <string name="flag_partial_fakefs">-B Partial FakeFS (16 ГБ)</string>
+    <string name="flag_gaster_reset">reset — Сброс DFU (вместо pwn)</string>
+
+    <!-- Помощник DFU -->
+    <string name="dfu_hint_a7_a9">DFU A7–A9: Home+Power -> Home</string>
+    <string name="dfu_hint_a10_a11">DFU A10–A11: VolDown+Power -> VolDown</string>
+    <string name="btn_timer">Таймер</string>
+    <string name="btn_cancel">Отмена</string>
+    <string name="dfu_prep_hint">Приготовьтесь: зажать %1$s через %2$d с</string>
+    <string name="dfu_step1_hint">Шаг 1/2: Держите %1$s (%2$d с)</string>
+    <string name="dfu_step2_hint">Шаг 2/2: Отпустите POWER, держите %1$s (%2$d с)</string>
+    <string name="dfu_done_hint">Отпустите %1$s — экран должен быть чёрным (DFU)</string>
+    <string name="dfu_detected_hint">Устройство в DFU! Запускаю джейлбрейк...</string>
+
+    <!-- Главные кнопки -->
+    <string name="btn_start_jailbreak">ЗАПУСТИТЬ ДЖЕЙЛБРЕЙК</string>
+    <string name="btn_waiting_dfu">ОЖИДАНИЕ DFU...</string>
+    <string name="btn_running">ВЫПОЛНЯЕТСЯ...</string>
+    <string name="btn_stop">СТОП</string>
+
+    <!-- Панель логов -->
+    <string name="logs_title">ЛОГИ ВЫПОЛНЕНИЯ</string>
+    <string name="btn_copy">Копировать</string>
+    <string name="btn_clear">Очистить</string>
+    <string name="toast_log_copied">Лог скопирован</string>
+    <string name="toast_log_saved">Лог сохранён: %1$s</string>
+    <string name="share_log_title">Отправить лог andra1n</string>
+
+    <!-- Сообщения в лог -->
+    <string name="log_init">[APP] Инициализация andra1n v%1$s...</string>
+    <string name="log_file_path">[APP] Файл лога: %1$s</string>
+    <string name="log_root_ok">[APP] Root-доступ подтверждён (uid=0)</string>
+    <string name="log_root_fail">[ERR] Root-доступ не получен! Для работы по OTG нужен Magisk / KernelSU.</string>
+    <string name="log_switched_bundled">[APP] Переключено на встроенный бинарник (checkra1n)</string>
+    <string name="log_usb_disconnected">[USB] Устройство отключено</string>
+    <string name="log_pongo_restart">[APP] Устройство в PongoOS (%1$s) — перезапускаю %2$s для загрузки...</string>
+    <string name="log_pongo_direct_launch">[APP] Обнаружен PongoOS (%1$s) — запускаю %2$s напрямую с PongoOS...</string>
+    <string name="log_pongo_replug">[USB] Программное переподключение PongoOS для %1$s...</string>
+    <string name="log_pongo_replug_manual_hint">[TIP] Если palera1n не подхватил PongoOS — переподключите USB-кабель прямо сейчас.</string>
+    <string name="log_palera1n_pwndfu_warn">[WARN] Устройство уже в pwnDFU (%1$s) — palera1n может зависнуть на checkm8. Если не пройдёт, перезайдите в чистый DFU.</string>
+    <string name="log_pongo_libusb_retry">[WARN] palera1n потерял USB в PongoOS — переподключаюсь (%1$d/%2$d)...</string>
+    <string name="log_importing_bin">[APP] Импорт бинарника: %1$s...</string>
+    <string name="log_already_running">[WARN] Процесс уже запущен</string>
+    <string name="log_dfu_wait_launch">[DFU] Обнаружен %1$s — бинарник запустится автоматически после входа в DFU.</string>
+    <string name="log_waiting_dfu_generic">[APP] Устройство пока не в DFU — ожидание подключения DFU.</string>
+    <string name="log_process_finished">[APP] Процесс завершён (код выхода: %1$d)</string>
+    <string name="log_booting">[APP] Устройство загружается...</string>
+    <string name="log_autostop">[APP] Джейлбрейк успешно завершён — автоостановка.</string>
+    <string name="log_dfu_wait_cancelled">[APP] Ожидание DFU отменено</string>
+    <string name="log_stopping">[APP] Остановка %1$s...</string>
+    <string name="log_stopped">[APP] Процесс остановлен</string>
+    <string name="log_usb_reset">[USB] Сброс USB-устройства (authorized 0 -> 1)...</string>
+    <string name="log_dfu_entered">[DFU] Устройство перешло в DFU Mode (%1$s)!</string>
+    <string name="log_dfu_detected_launch">[APP] DFU обнаружен — запускаю %1$s...</string>
+    <string name="log_dfu_timer_manual">[DFU] Запущен таймер DFU (%1$s, шаг 1: %2$dс)</string>
+    <string name="log_dfu_prep_start">[DFU] Приготовьтесь зажать %1$s (3 сек)...</string>
+    <string name="log_dfu_prep_tick">[DFU]   Старт через %1$d...</string>
+    <string name="log_dfu_step1_start">[DFU] Шаг 1/2: ЗАЖМИТЕ и держите %1$s (%2$d сек)</string>
+    <string name="log_dfu_step1_tick">[DFU]   %1$s — %2$d...</string>
+    <string name="log_dfu_step2_start">[DFU] Шаг 2/2: Отпустите POWER, продолжайте держать %1$s (10 сек)</string>
+    <string name="log_dfu_step2_tick">[DFU]   Только %1$s — %2$d...</string>
+    <string name="log_dfu_finish">[DFU] Отпустите %1$s — проверяем DFU...</string>
+    <string name="log_dfu_cancelled">[DFU] Таймер отменён</string>
+    <string name="log_bin_ready">[APP] Бинарник готов: %1$s</string>
+    <string name="log_bin_missing">[ERR] Бинарник не найден. Загрузите ARM64 бинарник checkra1n или palera1n.</string>
+    <string name="bin_err_open">Не удалось открыть выбранный файл</string>
+    <string name="bin_err_small">Файл слишком маленький — это не бинарник</string>
+    <string name="bin_err_not_elf">Файл не является Linux ELF-бинарником</string>
+    <string name="bin_err_appimage">Формат AppImage не поддерживается на Android (требует FUSE). Загрузите обычный ARM64 бинарник без .AppImage (например, palera1n-linux-arm64).</string>
+    <string name="bin_err_glibc">Бинарник собран под Linux glibc (%1$s), которого нет на Android — отсюда ошибка No such file or directory. Нужна статическая сборка или сборка под Android/Termux.</string>
+    <string name="bin_err_zip_no_elf">В ZIP-архиве не найден ARM64 ELF-бинарник</string>
+    <string name="bin_err_wrong_arch">Неверная архитектура ELF (ожидается ARM64 / AArch64, получено class=%1$d machine=%2$d)</string>
+    <string name="bin_err_unsupported">Неподдерживаемый бинарник. Разрешены только поддерживаемые утилиты: primepwn, a6barking, a6meowing, gaster, checkra1n, palera1n.</string>
+    <string name="bin_import_ok">Загружено (%1$s, ARM64, %2$d КБ)</string>
+    <string name="bin_err_import">Ошибка импорта: %1$s</string>
+    <string name="bin_err_download_http">Ошибка скачивания (HTTP %1$d)</string>
+    <string name="bin_err_download_generic">Ошибка скачивания: %1$s</string>
+    <string name="bin_err_hash_mismatch">Хеш SHA-256 не совпал для %1$s после %2$d попыток — файл отклонён</string>
+    <string name="log_tmp_warn">[WARN] Не удалось создать /tmp (%1$s) — palera1n может упасть при записи Pongo.bin</string>
+    <string name="log_downloading_bin">[APP] Скачивание %1$s...</string>
+    <string name="log_download_hash_retry">[WARN] Не совпал SHA-256 для %1$s — перекачиваю (%2$d/%3$d)...</string>
+    <string name="log_switched_preset">[APP] Выбран бинарник: %1$s</string>
+    <string name="log_gaster_post_patch_restart">[APP] gaster завершил PATCH — проверяю статус pwnDFU...</string>
+    <string name="log_gaster_pwndfu_success">[APP] Готово! Устройство переведено в pwnDFU (%1$s)!</string>
+    <string name="log_gaster_stall_retry">[APP] gaster завис на ожидании USB — автоповтор (%1$d/%2$d)...</string>
+    <string name="log_gaster_wait_dfu">[APP] Ожидание DFU / pwnDFU — %1$s запустится автоматически при подключении.</string>
+    <string name="log_gaster_already_pwndfu">[APP] Устройство уже в pwnDFU (%1$s) — дополнительных действий не требуется!</string>
+    <string name="log_gaster_replug_required">[APP] Требуется действие: отключите и снова подключите кабель к Apple-устройству (минимум 2 раза)!</string>
+    <string name="log_a7_replug_now">&gt;&gt;&gt; ПЕРЕПОДКЛЮЧИТЕ УСТРОЙСТВО СЕЙЧАС! ВЫТАЩИТЕ И ВСТАВЬТЕ КАБЕЛЬ! &lt;&lt;&lt;</string>
+    <string name="log_pongo_fallback_recovery">[WARN] Устройство упало в Recovery Mode (0x1281) вместо PongoOS — palera1n остановлен, снова войдите в DFU.</string>
+    <string name="log_usb_timeout_110_hint">[TIP] Таймаут USB-передачи на уровне ядра (ret -110). Не используйте прямой кабель USB-C → Lightning — попробуйте кабель USB-A → Lightning через OTG-переходник или USB-хаб.</string>
+    <string name="btn_downloading_pct">Загрузка %1$d%%</string>
+
+    <!-- iOS-меню выбора бинарника -->
+    <string name="sheet_bin_title">Выбор бинарника (ARM64)</string>
+    <string name="sheet_bin_subtitle">Нажмите для выбора/скачивания · удерживайте для перекачки</string>
+    <string name="sheet_desc_primepwn">pwned DFU · S5L8720–A4 (limera1n/SHAtter)</string>
+    <string name="sheet_desc_a6barking">pwned DFU · Apple A6/A6X</string>
+    <string name="sheet_desc_gaster">pwned DFU · Apple A7–A11</string>
+    <string name="sheet_desc_checkra1n">iOS 12–14 · Apple A7–A11</string>
+    <string name="sheet_desc_palera1n">iOS 15–16 · Apple A8–A11</string>
+    <string name="sheet_pick_custom">Выбрать свой файл…</string>
+    <string name="sheet_badge_download">↓ Скачать</string>
+    <string name="sheet_badge_ready">✓ Готов</string>
+    <string name="sheet_badge_active">● Активен</string>
+
+    <!-- Онбординг и совместимость -->
+    <string name="onb_step_counter">Шаг %1$d из 3</string>
+    <string name="onb_lang_subtitle">Выберите язык · Choose language</string>
+    <string name="onb_btn_next">Далее</string>
+    <string name="onb_btn_next_timer">Далее (%1$d)</string>
+    <string name="onb_btn_back">Назад</string>
+    <string name="onb_btn_start">Начать</string>
+    <string name="onb_btn_close">Закрыть</string>
+    <string name="onb_btn_github_issues">Открыть GitHub Issues</string>
+
+    <string name="onb_warn_title">Внимание</string>
+    <string name="onb_warn_intro">andra1n запускает низкоуровневые bootrom-эксплойты и утилиты джейлбрейка (primepwn, a6barking, gaster, checkra1n, palera1n) с root-правами по USB OTG.</string>
+    <string name="onb_warn_b1">• Вы действуете полностью на свой страх и риск.</string>
+    <string name="onb_warn_b2">• Возможны сбои загрузки, зависание в DFU/Recovery или потеря данных — заранее сделайте резервную копию.</string>
+    <string name="onb_warn_b3">• Разработчик не несёт ответственности за возможный ущерб, потерю данных или поломку устройств.</string>
+    <string name="onb_warn_checkbox">Я прочитал(а) предупреждение и принимаю все риски</string>
+
+    <string name="onb_compat_title">Совместимость и обратная связь</string>
+    <string name="onb_compat_intro">Разработчик физически не может проверить все Android-устройства, кабели, OTG-переходники и их комбинации с устройствами Apple, поэтому приложение может работать не на всех устройствах.</string>
+    <string name="onb_compat_list_header">Если вы столкнулись с проблемой — создайте Issue на GitHub и обязательно укажите:</string>
+    <string name="onb_compat_list">1. Основное Android-устройство (модель)\n2. Какой root используется (Magisk / KernelSU / APatch и версия)\n3. Чем подключали (кабель / OTG-переходник / USB-хаб)\n4. Целевое Apple-устройство (модель)\n5. Версии ОС обоих устройств (Android и iOS)\n6. Версию приложения andra1n\n7. Файл лога (долгое нажатие на заголовок «andra1n»)</string>
+    <string name="onb_compat_note">Если чего-либо из этого списка не будет, разработчик вправе не ответить на обращение.</string>
+    <string name="onb_copyright_footer">andra1n v%1$s · GNU GPL-3.0\n© 2026 AstreelX, deeptypeflow</string>
+
+    <!-- Предупреждение A7 + MediaTek -->
+    <string name="dlg_a7_mtk_title">A7 на MediaTek не поддерживается</string>
+    <string name="dlg_a7_mtk_message">iPhone 5s (A7) не поддерживается на хостах MediaTek. gaster и checkra1n стабильно падают на этой комбинации из-за ограничений USB-стека MediaTek. Используйте Android-устройство на Snapdragon в качестве хоста или другой инструмент/джейлбрейк.</string>
+    <string name="btn_ok">OK</string>
+    <string name="btn_try_anyway">Всё равно попробовать</string>
+
+    <!-- Предупреждение при импорте своего бинарника -->
+    <string name="dlg_local_import_title">Импорт своего файла</string>
+    <string name="dlg_local_import_message">Вы собираетесь загрузить сторонний бинарник, который будет запускаться с правами root.\n\nМы проверяем SHA-256 и ручаемся только за файлы, скачиваемые встроенным загрузчиком. За собственные файлы мы не ручаемся — вы действуете полностью на свой страх и риск.</string>
+    <string name="btn_continue">Продолжить</string>
+
+    <!-- Автовывод из Recovery после rootful palera1n -->
+    <string name="log_rootful_recovery_auto_exit">[APP] Обнаружен Recovery Mode после rootful-попытки palera1n — автоматически запускаю palera1n -n для выхода из Recovery…</string>
+    <string name="log_rootful_recovery_exit_ok">[APP] Команда выхода из Recovery выполнена — устройство должно перезагрузиться в обычный режим.</string>
+    <string name="log_rootful_recovery_exit_fail">[APP] palera1n -n завершился с кодом %1$d.</string>
+</resources>

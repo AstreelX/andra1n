@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">andra1n</string>
+
+    <!-- Header & badges -->
+    <string name="root_checking">ROOT: ...</string>
+    <string name="root_ok">ROOT: OK</string>
+    <string name="root_missing">ROOT: NO</string>
+    <string name="lang_switch_label">EN</string>
+
+    <!-- USB card -->
+    <string name="usb_waiting_dfu">USB: waiting for DFU...</string>
+    <string name="usb_dfu_ready">USB: DFU Mode (%1$s) — ready</string>
+    <string name="usb_pwndfu_ready">USB: pwnDFU (%1$s) %2$s</string>
+    <string name="usb_pongo">USB: PongoOS (%1$s) — ready</string>
+    <string name="usb_need_dfu">USB: %1$s (%2$s) — DFU required</string>
+    <string name="btn_refresh">Refresh</string>
+
+    <!-- Device modes -->
+    <string name="mode_disconnected">Device disconnected</string>
+    <string name="mode_dfu">DFU Mode</string>
+    <string name="mode_pwndfu">pwnDFU Mode</string>
+    <string name="mode_recovery">Recovery Mode</string>
+    <string name="mode_normal">Normal Mode (iOS)</string>
+    <string name="mode_pongo">PongoOS / Checkra1n</string>
+    <string name="mode_wtf">WTF Mode</string>
+
+    <!-- Binary card -->
+    <string name="bin_checking">BIN: checking...</string>
+    <string name="bin_loaded">BIN: Loaded (%1$s)</string>
+    <string name="bin_bundled">BIN: Bundled (%1$s)</string>
+    <string name="bin_missing">BIN: Not loaded</string>
+    <string name="btn_use_bundled">Bundled</string>
+    <string name="btn_pick_binary">Select ARM64</string>
+
+    <!-- Flags -->
+    <string name="flag_verbose_log">-v Verbose log</string>
+    <string name="flag_verbose_boot">-V Verbose boot</string>
+    <string name="flag_safe_mode">-s Safe Mode</string>
+    <string name="flag_force_revert">--force-revert</string>
+    <string name="flag_rootful">-f Rootful</string>
+    <string name="flag_create_fakefs">-c Create FakeFS</string>
+    <string name="flag_partial_fakefs">-B Partial FakeFS (16 GB)</string>
+    <string name="flag_gaster_reset">reset — Reset DFU state (instead of pwn)</string>
+
+    <!-- DFU helper -->
+    <string name="dfu_hint_a7_a9">DFU A7–A9: Home+Power -> Home</string>
+    <string name="dfu_hint_a10_a11">DFU A10–A11: VolDown+Power -> VolDown</string>
+    <string name="btn_timer">Timer</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="dfu_prep_hint">Get ready: hold %1$s in %2$ds</string>
+    <string name="dfu_step1_hint">Step 1/2: Hold %1$s (%2$ds)</string>
+    <string name="dfu_step2_hint">Step 2/2: Release POWER, hold %1$s (%2$ds)</string>
+    <string name="dfu_done_hint">Release %1$s — screen should stay black (DFU)</string>
+    <string name="dfu_detected_hint">Device in DFU! Starting jailbreak...</string>
+
+    <!-- Main buttons -->
+    <string name="btn_start_jailbreak">START JAILBREAK</string>
+    <string name="btn_waiting_dfu">WAITING FOR DFU...</string>
+    <string name="btn_running">RUNNING...</string>
+    <string name="btn_stop">STOP</string>
+
+    <!-- Logs header -->
+    <string name="logs_title">EXECUTION LOGS</string>
+    <string name="btn_copy">Copy</string>
+    <string name="btn_clear">Clear</string>
+    <string name="toast_log_copied">Log copied</string>
+    <string name="toast_log_saved">Log saved: %1$s</string>
+    <string name="share_log_title">Share andra1n log</string>
+
+    <!-- Log messages -->
+    <string name="log_init">[APP] Initializing andra1n v%1$s...</string>
+    <string name="log_file_path">[APP] Log file: %1$s</string>
+    <string name="log_root_ok">[APP] Root access confirmed (uid=0)</string>
+    <string name="log_root_fail">[ERR] Root access denied! Magisk / KernelSU is required for OTG.</string>
+    <string name="log_switched_bundled">[APP] Switched to bundled binary (checkra1n)</string>
+    <string name="log_usb_disconnected">[USB] Device disconnected</string>
+    <string name="log_pongo_restart">[APP] Device in PongoOS (%1$s) — restarting %2$s to boot...</string>
+    <string name="log_pongo_direct_launch">[APP] PongoOS detected (%1$s) — launching %2$s directly from PongoOS...</string>
+    <string name="log_pongo_replug">[USB] Triggering PongoOS hotplug reconnect for %1$s...</string>
+    <string name="log_pongo_replug_manual_hint">[TIP] If palera1n does not pick up PongoOS, unplug and replug the USB cable now.</string>
+    <string name="log_palera1n_pwndfu_warn">[WARN] Device is already in pwnDFU (%1$s) — palera1n may stall on checkm8. If it fails, re-enter clean DFU.</string>
+    <string name="log_pongo_libusb_retry">[WARN] palera1n lost USB handle in PongoOS — reconnecting (%1$d/%2$d)...</string>
+    <string name="log_importing_bin">[APP] Importing binary: %1$s...</string>
+    <string name="log_already_running">[WARN] Process is already running</string>
+    <string name="log_dfu_wait_launch">[DFU] Detected %1$s — binary will launch automatically once DFU is entered.</string>
+    <string name="log_waiting_dfu_generic">[APP] Device is not in DFU yet — waiting for DFU connection.</string>
+    <string name="log_process_finished">[APP] Process exited (code: %1$d)</string>
+    <string name="log_booting">[APP] Device is booting...</string>
+    <string name="log_autostop">[APP] Jailbreak completed — auto-stopping.</string>
+    <string name="log_dfu_wait_cancelled">[APP] DFU wait cancelled</string>
+    <string name="log_stopping">[APP] Stopping %1$s...</string>
+    <string name="log_stopped">[APP] Process stopped</string>
+    <string name="log_usb_reset">[USB] Resetting USB device (authorized 0 -> 1)...</string>
+    <string name="log_dfu_entered">[DFU] Device entered DFU Mode (%1$s)!</string>
+    <string name="log_dfu_detected_launch">[APP] DFU detected — launching %1$s...</string>
+    <string name="log_dfu_timer_manual">[DFU] DFU timer started (%1$s, step 1: %2$ds)</string>
+    <string name="log_dfu_prep_start">[DFU] Get ready to hold %1$s (3s)...</string>
+    <string name="log_dfu_prep_tick">[DFU]   Starting in %1$d...</string>
+    <string name="log_dfu_step1_start">[DFU] Step 1/2: HOLD %1$s (%2$ds)</string>
+    <string name="log_dfu_step1_tick">[DFU]   %1$s — %2$d...</string>
+    <string name="log_dfu_step2_start">[DFU] Step 2/2: Release POWER, keep holding %1$s (10s)</string>
+    <string name="log_dfu_step2_tick">[DFU]   Hold %1$s only — %2$d...</string>
+    <string name="log_dfu_finish">[DFU] Release %1$s — checking DFU...</string>
+    <string name="log_dfu_cancelled">[DFU] Timer cancelled</string>
+    <string name="log_bin_ready">[APP] Binary ready: %1$s</string>
+    <string name="log_bin_missing">[ERR] Binary not found. Load an ARM64 checkra1n or palera1n binary.</string>
+    <string name="bin_err_open">Failed to open selected file</string>
+    <string name="bin_err_small">File is too small — not a valid binary</string>
+    <string name="bin_err_not_elf">File is not a Linux ELF binary</string>
+    <string name="bin_err_appimage">AppImage format is not supported on Android (requires FUSE). Load a standalone ARM64 binary without .AppImage (e.g., palera1n-linux-arm64).</string>
+    <string name="bin_err_glibc">Binary requires desktop Linux glibc (%1$s), which is missing on Android. Use a static build (musl) or an Android/Termux build.</string>
+    <string name="bin_err_zip_no_elf">ZIP archive does not contain an ARM64 Linux ELF binary</string>
+    <string name="bin_err_wrong_arch">Invalid ELF architecture (expected ARM64 / AArch64, got class=%1$d machine=%2$d)</string>
+    <string name="bin_err_unsupported">Unsupported binary. Only supported tools are allowed: primepwn, a6barking, a6meowing, gaster, checkra1n, palera1n.</string>
+    <string name="bin_import_ok">Loaded (%1$s, ARM64, %2$d KB)</string>
+    <string name="bin_err_import">Import error: %1$s</string>
+    <string name="bin_err_download_http">Download failed (HTTP %1$d)</string>
+    <string name="bin_err_download_generic">Download error: %1$s</string>
+    <string name="bin_err_hash_mismatch">SHA-256 verification failed for %1$s after %2$d attempts — file discarded</string>
+    <string name="log_tmp_warn">[WARN] Failed to create /tmp (%1$s) — palera1n may fail to write Pongo.bin</string>
+    <string name="log_downloading_bin">[APP] Downloading %1$s...</string>
+    <string name="log_download_hash_retry">[WARN] SHA-256 mismatch for %1$s — re-downloading (%2$d/%3$d)...</string>
+    <string name="log_switched_preset">[APP] Selected binary: %1$s</string>
+    <string name="log_gaster_post_patch_restart">[APP] gaster finished PATCH — checking pwnDFU status...</string>
+    <string name="log_gaster_pwndfu_success">[APP] Success! Device entered pwnDFU (%1$s)!</string>
+    <string name="log_gaster_stall_retry">[APP] gaster stalled waiting for USB handle — retrying (%1$d/%2$d)...</string>
+    <string name="log_gaster_wait_dfu">[APP] Waiting for DFU / pwnDFU device — %1$s will start automatically on connect.</string>
+    <string name="log_gaster_already_pwndfu">[APP] Device is already in pwnDFU (%1$s) — no further action needed!</string>
+    <string name="log_gaster_replug_required">[APP] Action required: unplug and replug the Apple device cable now (at least 2 times)!</string>
+    <string name="log_a7_replug_now">&gt;&gt;&gt; REPLUG THE DEVICE NOW! UNPLUG AND PLUG CABLE BACK IN! &lt;&lt;&lt;</string>
+    <string name="log_pongo_fallback_recovery">[WARN] Device dropped into Recovery Mode (0x1281) instead of PongoOS — palera1n stopped, re-enter DFU to retry.</string>
+    <string name="log_usb_timeout_110_hint">[TIP] Kernel USB control transfer timeout (ret -110). Avoid direct USB-C to Lightning cables — try a USB-A to Lightning cable via an OTG adapter or a USB hub.</string>
+    <string name="btn_downloading_pct">Loading %1$d%%</string>
+
+    <!-- iOS-style binary action sheet -->
+    <string name="sheet_bin_title">Select Binary (ARM64)</string>
+    <string name="sheet_bin_subtitle">Tap to select or download · hold to re-download</string>
+    <string name="sheet_desc_primepwn">pwned DFU · S5L8720–A4 (limera1n/SHAtter)</string>
+    <string name="sheet_desc_a6barking">pwned DFU · Apple A6/A6X</string>
+    <string name="sheet_desc_gaster">pwned DFU · Apple A7–A11</string>
+    <string name="sheet_desc_checkra1n">iOS 12–14 · Apple A7–A11</string>
+    <string name="sheet_desc_palera1n">iOS 15–16 · Apple A8–A11</string>
+    <string name="sheet_pick_custom">Choose local file…</string>
+    <string name="sheet_badge_download">↓ Download</string>
+    <string name="sheet_badge_ready">✓ Ready</string>
+    <string name="sheet_badge_active">● Active</string>
+
+    <!-- Onboarding & Compatibility -->
+    <string name="onb_step_counter">Step %1$d of 3</string>
+    <string name="onb_lang_subtitle">Choose language · Выберите язык</string>
+    <string name="onb_btn_next">Next</string>
+    <string name="onb_btn_next_timer">Next (%1$d)</string>
+    <string name="onb_btn_back">Back</string>
+    <string name="onb_btn_start">Get Started</string>
+    <string name="onb_btn_close">Close</string>
+    <string name="onb_btn_github_issues">Open GitHub Issues</string>
+
+    <string name="onb_warn_title">Warning</string>
+    <string name="onb_warn_intro">andra1n runs low-level bootrom exploits and jailbreak tools (primepwn, a6barking, gaster, checkra1n, palera1n) with root privileges over USB OTG.</string>
+    <string name="onb_warn_b1">• You proceed entirely at your own risk.</string>
+    <string name="onb_warn_b2">• Boot failures, getting stuck in DFU/Recovery, or data loss may occur — always back up your device first.</string>
+    <string name="onb_warn_b3">• The developer is not responsible for any damage, data loss, or device malfunction.</string>
+    <string name="onb_warn_checkbox">I have read the warning and accept all risks</string>
+
+    <string name="onb_compat_title">Compatibility &amp; Bug Reports</string>
+    <string name="onb_compat_intro">The developer cannot physically test every Android device, cable, OTG adapter, and Apple device combination, so the app may not work on all setups.</string>
+    <string name="onb_compat_list_header">If you run into a problem, please open a GitHub Issue and be sure to include:</string>
+    <string name="onb_compat_list">1. Host Android device (model)\n2. Root solution used (Magisk / KernelSU / APatch &amp; version)\n3. Connection setup (cable / OTG adapter / USB hub)\n4. Target Apple device (model)\n5. OS versions of both devices (Android &amp; iOS)\n6. andra1n app version\n7. Diagnostic log file (long-press the \"andra1n\" title)</string>
+    <string name="onb_compat_note">If any of the above is missing, the developer reserves the right not to respond.</string>
+    <string name="onb_copyright_footer">andra1n v%1$s · GNU GPL-3.0\n© 2026 AstreelX, deeptypeflow</string>
+
+    <!-- A7 + MediaTek warning dialog -->
+    <string name="dlg_a7_mtk_title">A7 on MediaTek is not supported</string>
+    <string name="dlg_a7_mtk_message">iPhone 5s (A7) is not supported on MediaTek hosts. Both gaster and checkra1n fail on this combination due to MediaTek USB stack limitations. Use a Snapdragon-based Android device as the host, or use a different tool/jailbreak.</string>
+    <string name="btn_ok">OK</string>
+    <string name="btn_try_anyway">Try anyway</string>
+
+    <!-- Local binary import warning dialog -->
+    <string name="dlg_local_import_title">Import local binary</string>
+    <string name="dlg_local_import_message">You are about to load a custom binary that will run with root privileges.\n\nWe verify SHA-256 checksums and vouch only for binaries downloaded through the built-in downloader. We cannot guarantee the safety of local files — you proceed entirely at your own risk.</string>
+    <string name="btn_continue">Continue</string>
+
+    <!-- Auto-exit Recovery after rootful palera1n -->
+    <string name="log_rootful_recovery_auto_exit">[APP] Device detected in Recovery Mode after a rootful palera1n attempt — running palera1n -n to exit Recovery…</string>
+    <string name="log_rootful_recovery_exit_ok">[APP] Exit Recovery command finished — device should reboot normally.</string>
+    <string name="log_rootful_recovery_exit_fail">[APP] palera1n -n finished with code %1$d.</string>
+</resources>

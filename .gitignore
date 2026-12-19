@@ -1,0 +1,49 @@
+# Gradle & Android build
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.hprof
+output-metadata.json
+
+# Signing keys & secrets
+*.jks
+*.keystore
+keystore.properties
+
+# IDE & editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+.cursor/
+.navigation/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI agent instructions & internal notes
+AGENTS.md
+CLAUDE.md
+ARCHITECTURE.md
+.claude/
+.agents/
+.antigravity/
+.cursorrules
+.windsurfrules
