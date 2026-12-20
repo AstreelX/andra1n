@@ -303,6 +303,22 @@
                         android:textColor="@color/accent_blue"
                         android:textSize="12.5sp"
                         android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnCheckUpdates"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_btn_secondary"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="monospace"
+                        android:gravity="center"
+                        android:text="@string/onb_btn_check_updates"
+                        android:textColor="@color/accent_green"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <TextView
