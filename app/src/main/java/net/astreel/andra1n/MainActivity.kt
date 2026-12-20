@@ -6,10 +6,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Typeface
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
@@ -54,6 +60,10 @@ import net.astreel.andra1n.ui.DfuTimerController
 import net.astreel.andra1n.ui.UpdateDialog
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val STATE_A10_A11_DFU = "state_a10_a11_dfu"
+    }
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var binaryManager: BinaryManager
@@ -124,6 +134,12 @@ class MainActivity : AppCompatActivity() {
             onCompleted = { lifecycleScope.launch { refreshUsbUi(logChangeToUi = true) } }
         )
 
+        val appVer = resolveAppVersion()
+        applyAppTitleWithVersion(appVer)
+
+        isA10A11Dfu = savedInstanceState?.getBoolean(STATE_A10_A11_DFU, false) ?: false
+        binding.btnDfuChip.text = if (isA10A11Dfu) "A10–A11" else "A7–A9"
+
         setupListeners()
         observeSession()
         refreshBinaryStatus()
@@ -133,12 +149,6 @@ class MainActivity : AppCompatActivity() {
 
         if (!LogStore.isInitialized) {
             LogStore.markInitialized()
-            val appVer = try {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-            } catch (_: Exception) {
-                "?"
-            }
             appendLogRes(R.string.log_init, LogType.INFO, appVer)
             appendLogRes(R.string.log_file_path, LogType.INFO, diagLogger.displayPath)
             checkRootAndUsb(logInit = true)
@@ -146,6 +156,34 @@ class MainActivity : AppCompatActivity() {
         } else {
             checkRootAndUsb(logInit = false)
         }
+    }
+
+    private fun resolveAppVersion(): String = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+
+    private fun applyAppTitleWithVersion(appVer: String) {
+        val baseTitle = getString(R.string.app_name)
+        if (appVer.isBlank() || appVer == "?") {
+            binding.tvAppTitle.text = baseTitle
+            return
+        }
+        val sb = SpannableStringBuilder(baseTitle)
+        val start = sb.length
+        sb.append(" v").append(appVer)
+        val end = sb.length
+        sb.setSpan(RelativeSizeSpan(0.62f), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(StyleSpan(Typeface.NORMAL), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, R.color.text_muted)),
+            start,
+            end,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        binding.tvAppTitle.text = sb
     }
 
     private fun checkForUpdatesSilently(currentVersion: String) {
@@ -170,6 +208,16 @@ class MainActivity : AppCompatActivity() {
                 is UpdateCheckResult.UpToDate -> Unit
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_A10_A11_DFU, isA10A11Dfu)
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        updateCommandPreview()
     }
 
     override fun onStart() {
@@ -545,8 +593,7 @@ class MainActivity : AppCompatActivity() {
 
         when (status.source) {
             BinaryManager.BinarySource.CUSTOM -> {
-                val binLabel = status.activePreset?.displayTitle ?: status.toolType.displayName
-                binding.tvBinaryStatus.text = getString(R.string.bin_loaded, binLabel)
+                binding.tvBinaryStatus.text = getString(R.string.bin_loaded, status.toolType.displayName)
                 binding.tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
             }
             BinaryManager.BinarySource.NONE -> {
