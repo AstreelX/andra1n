@@ -545,7 +545,8 @@ class MainActivity : AppCompatActivity() {
 
         when (status.source) {
             BinaryManager.BinarySource.CUSTOM -> {
-                binding.tvBinaryStatus.text = getString(R.string.bin_loaded, status.toolType.displayName)
+                val binLabel = status.activePreset?.displayTitle ?: status.toolType.displayName
+                binding.tvBinaryStatus.text = getString(R.string.bin_loaded, binLabel)
                 binding.tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
             }
             BinaryManager.BinarySource.NONE -> {
