@@ -9,7 +9,7 @@ enum class ToolType(val displayName: String) {
     A6MEOWING("a6meowing"),
     GASTER("gaster"),
     CHECKRA1N("checkra1n"),
-    PALERA1N("palera1n v2.4")
+    PALERA1N("palera1n")
 }
 
 /**
