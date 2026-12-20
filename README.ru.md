@@ -1,4 +1,6 @@
 <!-- Баннер спонсора -->
+# Спонсоры
+
 <p align="center">
   <a href="https://astnetx.com/" target="_blank" rel="noopener noreferrer">
     <img width="1080" height="480" alt="Sponsored by astnetx.com" src="https://github.com/user-attachments/assets/842aae94-4ff3-49d7-bb63-8756ca004d29" />
