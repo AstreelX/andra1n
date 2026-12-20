@@ -16,7 +16,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.astreel.andra1n.core.LocaleHelper
+import net.astreel.andra1n.core.UpdateCheckResult
+import net.astreel.andra1n.core.UpdateChecker
 import net.astreel.andra1n.databinding.ActivityOnboardingBinding
+import net.astreel.andra1n.ui.UpdateDialog
 
 /**
  * Экран первоначальной настройки (3 шага: выбор языка, предупреждение с таймером,
@@ -64,6 +67,8 @@ class OnboardingActivity : AppCompatActivity() {
     private var currentStep = STEP_LANG
     private var timerSecondsLeft = DISCLAIMER_WAIT_SEC
     private var disclaimerTimerJob: Job? = null
+    private var appVersionName = ""
+    private var isCheckingUpdates = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         LocaleHelper.applySavedLocale(this)
@@ -80,13 +85,13 @@ class OnboardingActivity : AppCompatActivity() {
         }
         timerSecondsLeft = savedInstanceState?.getInt(STATE_TIMER_LEFT, DISCLAIMER_WAIT_SEC) ?: DISCLAIMER_WAIT_SEC
 
-        val versionName = try {
+        appVersionName = try {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (_: Exception) {
             ""
         }
-        binding.tvOnbCopyright.text = getString(R.string.onb_copyright_footer, versionName)
+        binding.tvOnbCopyright.text = getString(R.string.onb_copyright_footer, appVersionName)
 
         if (savedInstanceState != null) {
             binding.cbAcceptRisks.isChecked = savedInstanceState.getBoolean(STATE_CHECKED, false)
@@ -162,6 +167,48 @@ class OnboardingActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnCheckUpdates.setOnClickListener {
+            if (isCheckingUpdates || appVersionName.isBlank()) return@setOnClickListener
+            isCheckingUpdates = true
+            binding.btnCheckUpdates.isEnabled = false
+            binding.btnCheckUpdates.text = getString(R.string.update_checking)
+            val checker = UpdateChecker(this)
+            lifecycleScope.launch {
+                try {
+                    when (val result = checker.checkForUpdate(appVersionName, force = true)) {
+                        is UpdateCheckResult.UpdateAvailable -> {
+                            if (!isFinishing && !isDestroyed) {
+                                UpdateDialog.show(
+                                    context = this@OnboardingActivity,
+                                    currentVersion = appVersionName,
+                                    release = result.release,
+                                    onSkipVersion = { checker.skipVersion(it) }
+                                )
+                            }
+                        }
+                        is UpdateCheckResult.UpToDate -> {
+                            Toast.makeText(
+                                this@OnboardingActivity,
+                                getString(R.string.update_up_to_date, result.currentVersion),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        is UpdateCheckResult.Error -> {
+                            Toast.makeText(
+                                this@OnboardingActivity,
+                                getString(R.string.update_check_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                } finally {
+                    isCheckingUpdates = false
+                    binding.btnCheckUpdates.isEnabled = true
+                    binding.btnCheckUpdates.text = getString(R.string.onb_btn_check_updates)
+                }
+            }
+        }
+
         binding.btnOnbBack.setOnClickListener {
             goBackStep()
         }
@@ -226,11 +273,14 @@ class OnboardingActivity : AppCompatActivity() {
         if (infoOnly) {
             binding.tvOnbStep.visibility = View.GONE
             binding.btnOnbBack.visibility = View.GONE
+            binding.btnCheckUpdates.visibility = View.VISIBLE
             binding.btnOnbPrimary.isEnabled = true
             binding.btnOnbPrimary.alpha = 1.0f
             binding.btnOnbPrimary.text = getString(R.string.onb_btn_close)
             return
         }
+
+        binding.btnCheckUpdates.visibility = View.GONE
 
         binding.tvOnbStep.visibility = View.VISIBLE
         binding.tvOnbStep.text = getString(R.string.onb_step_counter, currentStep + 1)

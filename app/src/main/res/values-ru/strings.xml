@@ -182,4 +182,20 @@
     <string name="log_rootful_recovery_auto_exit">[APP] Обнаружен Recovery Mode после rootful-попытки palera1n — автоматически запускаю palera1n -n для выхода из Recovery…</string>
     <string name="log_rootful_recovery_exit_ok">[APP] Команда выхода из Recovery выполнена — устройство должно перезагрузиться в обычный режим.</string>
     <string name="log_rootful_recovery_exit_fail">[APP] palera1n -n завершился с кодом %1$d.</string>
+
+    <!-- Обновления приложения (GitHub Releases) -->
+    <string name="onb_btn_check_updates">Проверить обновления</string>
+    <string name="update_checking">Проверка...</string>
+    <string name="update_up_to_date">Установлена актуальная версия (v%1$s)</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_badge">ДОСТУПНО ОБНОВЛЕНИЕ</string>
+    <string name="update_title">andra1n v%1$s</string>
+    <string name="update_versions">Текущая: v%1$s  →  Новая: v%2$s</string>
+    <string name="update_changelog_label">ЧТО НОВОГО</string>
+    <string name="update_changelog_fallback">На GitHub Releases доступна новая версия andra1n.</string>
+    <string name="update_btn_download_apk">Скачать APK</string>
+    <string name="update_btn_download">Открыть релиз на GitHub</string>
+    <string name="update_btn_release_page">Открыть описание релиза на GitHub</string>
+    <string name="update_btn_skip">Пропустить</string>
+    <string name="update_btn_later">Позже</string>
 </resources>

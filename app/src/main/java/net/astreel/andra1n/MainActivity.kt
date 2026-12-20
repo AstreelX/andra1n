@@ -41,6 +41,8 @@ import net.astreel.andra1n.core.PresetBinary
 import net.astreel.andra1n.core.RootShell
 import net.astreel.andra1n.core.ToolRunner
 import net.astreel.andra1n.core.ToolType
+import net.astreel.andra1n.core.UpdateCheckResult
+import net.astreel.andra1n.core.UpdateChecker
 import net.astreel.andra1n.databinding.ActivityMainBinding
 import net.astreel.andra1n.session.ExploitSessionController
 import net.astreel.andra1n.session.ExploitSessionViewModel
@@ -49,6 +51,7 @@ import net.astreel.andra1n.session.SessionState
 import net.astreel.andra1n.session.ToolOutputParser
 import net.astreel.andra1n.ui.BinarySheetDialog
 import net.astreel.andra1n.ui.DfuTimerController
+import net.astreel.andra1n.ui.UpdateDialog
 
 class MainActivity : AppCompatActivity() {
 
@@ -139,8 +142,33 @@ class MainActivity : AppCompatActivity() {
             appendLogRes(R.string.log_init, LogType.INFO, appVer)
             appendLogRes(R.string.log_file_path, LogType.INFO, diagLogger.displayPath)
             checkRootAndUsb(logInit = true)
+            checkForUpdatesSilently(appVer)
         } else {
             checkRootAndUsb(logInit = false)
+        }
+    }
+
+    private fun checkForUpdatesSilently(currentVersion: String) {
+        if (currentVersion == "?" || currentVersion.isBlank()) return
+        val checker = UpdateChecker(this)
+        lifecycleScope.launch {
+            when (val result = checker.checkForUpdate(currentVersion, force = false)) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    diagLogger.log("UPDATE", "New version available: ${result.release.tagName} (current=$currentVersion)")
+                    if (!isFinishing && !isDestroyed) {
+                        UpdateDialog.show(
+                            context = this@MainActivity,
+                            currentVersion = currentVersion,
+                            release = result.release,
+                            onSkipVersion = { checker.skipVersion(it) }
+                        )
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    diagLogger.log("UPDATE", "Check failed: ${result.message}")
+                }
+                is UpdateCheckResult.UpToDate -> Unit
+            }
         }
     }
 

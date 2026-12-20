@@ -102,7 +102,7 @@ A minimalistic Android app for running `arm64` bootrom exploit and jailbreak uti
 - **Automatic recovery & watchdogs:** Prepares `/tmp` and `TMPDIR=/data/local/tmp` for `palera1n`, handles PongoOS `libusb` disconnects/stalls, auto-exits Recovery (`palera1n -n`) if the device lands in Recovery after a rootful `palera1n` attempt, verifies post-`PATCH` `pwnDFU` state, and auto-retries `gaster` on stalls. Auto-stops on boot completion and performs a soft USB reset (`authorized 0 -> 1`) on forced stop in DFU.
 - **Diagnostic logs:** Saves full session logs to `Download/andra1n/andra1n_YYYYMMDD_HHmmss.txt` (Android 10+) or `Android/data/net.astreel.andra1n/files/logs/` (older). Copy with **Copy**, clear the console with **Clear**, or share the log file by long-pressing the `andra1n` title. The log already contains host SoC, kernel version, ROM, app version, CPID and the flags used.
 - **Bilingual UI & onboarding:** Built-in English / Russian switcher (`EN` / `RU`) and a first-launch onboarding flow covering language selection, risk disclaimer, and compatibility guidelines.
-- **No telemetry.** The app talks to the network only to fetch presets.
+- **No telemetry.** The app talks to the network only to fetch presets and check GitHub Releases for app updates.
 
 ---
 
@@ -428,7 +428,7 @@ Nothing in the app pwns A5. `primepwn` can only feed an already-pwned A5.
 Yes, any root solution that provides a working `su`.
 
 **Does the app need internet?**
-Only to fetch presets. After that it works offline.
+Only to fetch presets and check GitHub Releases for app updates. After that it works offline.
 
 **Does it phone home?**
 No. No telemetry, no accounts.
