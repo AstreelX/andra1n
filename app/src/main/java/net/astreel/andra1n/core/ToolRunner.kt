@@ -9,12 +9,13 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Управляет запуском бинарника джейлбрейка (checkra1n / palera1n) через su и стримит stdout/stderr в UI.
+ * Управляет запуском ARM64-бинарника (primepwn / a6barking / a6meowing / gaster / checkra1n / palera1n)
+ * через su и стримит stdout/stderr построчно.
  */
-class Checkra1nRunner {
+open class ToolRunner {
 
     data class RunConfig(
-        val toolType: BinaryManager.ToolType = BinaryManager.ToolType.CHECKRA1N,
+        val toolType: ToolType = ToolType.CHECKRA1N,
         // Общие флаги
         val verboseLogging: Boolean = false,
         val verboseBoot: Boolean = false,
@@ -32,12 +33,9 @@ class Checkra1nRunner {
         private val ANSI_REGEX = Regex("\\u001B\\[[;?\\d]*[ -/]*[@-~]")
         private const val PID_MARKER = "__ANDRA1N_PID__:"
 
-        /**
-         * Формирует аргументы запуска для checkra1n или palera1n.
-         */
         fun buildArgs(config: RunConfig): List<String> {
             return when (config.toolType) {
-                BinaryManager.ToolType.CHECKRA1N -> {
+                ToolType.CHECKRA1N -> {
                     val args = mutableListOf("-c")
                     if (config.verboseLogging) args.add("-v")
                     if (config.verboseBoot) args.add("-V")
@@ -45,7 +43,7 @@ class Checkra1nRunner {
                     if (config.forceRevert) args.add("--force-revert")
                     args
                 }
-                BinaryManager.ToolType.PALERA1N -> {
+                ToolType.PALERA1N -> {
                     val args = mutableListOf<String>()
                     if (config.palera1nRootful) {
                         args.add("-f")
@@ -63,12 +61,12 @@ class Checkra1nRunner {
                     if (config.forceRevert) args.add("--force-revert")
                     args
                 }
-                BinaryManager.ToolType.GASTER -> {
+                ToolType.GASTER -> {
                     listOf(if (config.gasterReset) "reset" else "pwn")
                 }
-                BinaryManager.ToolType.A6BARKING,
-                BinaryManager.ToolType.A6MEOWING,
-                BinaryManager.ToolType.PRIMEPWN -> {
+                ToolType.A6BARKING,
+                ToolType.A6MEOWING,
+                ToolType.PRIMEPWN -> {
                     emptyList()
                 }
             }
@@ -80,10 +78,10 @@ class Checkra1nRunner {
     private val currentProcess = AtomicReference<Process?>(null)
     private val currentPid = AtomicInteger(-1)
 
-    val isRunning: Boolean
+    open val isRunning: Boolean
         get() = currentProcess.get()?.isAlive == true
 
-    suspend fun run(
+    open suspend fun run(
         binaryPath: String,
         args: List<String>,
         onLine: (String) -> Unit
@@ -99,7 +97,7 @@ class Checkra1nRunner {
                 .redirectErrorStream(true)
                 .start()
         } catch (e: Exception) {
-            onLine("[ERR] Не удалось запустить su: ${e.message}")
+            onLine("[ERR] Failed to start su: ${e.message}")
             return@withContext -1
         }
 
@@ -123,7 +121,7 @@ class Checkra1nRunner {
             process.waitFor()
         } catch (e: Exception) {
             if (isActive) {
-                onLine("[ERR] Поток чтения прерван: ${e.message}")
+                onLine("[ERR] Output stream interrupted: ${e.message}")
             }
             -1
         } finally {
@@ -132,11 +130,11 @@ class Checkra1nRunner {
         }
     }
 
-    suspend fun stop() = withContext(Dispatchers.IO) {
+    open suspend fun stop() = withContext(Dispatchers.IO) {
         val pid = currentPid.getAndSet(-1)
         val proc = currentProcess.getAndSet(null)
         if (pid > 0 || proc != null) {
-            RootShell.killCheckra1n(if (pid > 0) pid else null)
+            RootShell.killToolProcess(if (pid > 0) pid else null)
         }
         try {
             proc?.destroyForcibly()

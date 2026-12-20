@@ -5,8 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.widget.CheckBox
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -18,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.astreel.andra1n.core.LocaleHelper
+import net.astreel.andra1n.databinding.ActivityOnboardingBinding
 
 /**
  * Экран первоначальной настройки (3 шага: выбор языка, предупреждение с таймером,
@@ -59,21 +58,7 @@ class OnboardingActivity : AppCompatActivity() {
             }
     }
 
-    private lateinit var tvOnbStep: TextView
-    private lateinit var stepLanguage: View
-    private lateinit var stepDisclaimer: View
-    private lateinit var stepCompat: View
-
-    private lateinit var cardLangRu: View
-    private lateinit var cardLangEn: View
-    private lateinit var tvLangRuCheck: TextView
-    private lateinit var tvLangEnCheck: TextView
-
-    private lateinit var cbAcceptRisks: CheckBox
-    private lateinit var btnOpenGithubIssues: TextView
-    private lateinit var tvOnbCopyright: TextView
-    private lateinit var btnOnbBack: TextView
-    private lateinit var btnOnbPrimary: TextView
+    private lateinit var binding: ActivityOnboardingBinding
 
     private var infoOnly = false
     private var currentStep = STEP_LANG
@@ -83,8 +68,9 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         LocaleHelper.applySavedLocale(this)
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_onboarding)
-        applySystemBarInsets(findViewById(R.id.rootContainer))
+        binding = ActivityOnboardingBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        applySystemBarInsets(binding.rootContainer)
 
         infoOnly = intent.getBooleanExtra(EXTRA_INFO_ONLY, false)
         currentStep = when {
@@ -94,9 +80,16 @@ class OnboardingActivity : AppCompatActivity() {
         }
         timerSecondsLeft = savedInstanceState?.getInt(STATE_TIMER_LEFT, DISCLAIMER_WAIT_SEC) ?: DISCLAIMER_WAIT_SEC
 
-        bindViews()
+        val versionName = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        binding.tvOnbCopyright.text = getString(R.string.onb_copyright_footer, versionName)
+
         if (savedInstanceState != null) {
-            cbAcceptRisks.isChecked = savedInstanceState.getBoolean(STATE_CHECKED, false)
+            binding.cbAcceptRisks.isChecked = savedInstanceState.getBoolean(STATE_CHECKED, false)
         }
         setupListeners()
         renderStep()
@@ -106,7 +99,7 @@ class OnboardingActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_STEP, currentStep)
         outState.putInt(STATE_TIMER_LEFT, timerSecondsLeft)
-        outState.putBoolean(STATE_CHECKED, cbAcceptRisks.isChecked)
+        outState.putBoolean(STATE_CHECKED, binding.cbAcceptRisks.isChecked)
     }
 
     override fun onDestroy() {
@@ -138,34 +131,8 @@ class OnboardingActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(root)
     }
 
-    private fun bindViews() {
-        tvOnbStep = findViewById(R.id.tvOnbStep)
-        stepLanguage = findViewById(R.id.stepLanguage)
-        stepDisclaimer = findViewById(R.id.stepDisclaimer)
-        stepCompat = findViewById(R.id.stepCompat)
-
-        cardLangRu = findViewById(R.id.cardLangRu)
-        cardLangEn = findViewById(R.id.cardLangEn)
-        tvLangRuCheck = findViewById(R.id.tvLangRuCheck)
-        tvLangEnCheck = findViewById(R.id.tvLangEnCheck)
-
-        cbAcceptRisks = findViewById(R.id.cbAcceptRisks)
-        btnOpenGithubIssues = findViewById(R.id.btnOpenGithubIssues)
-        tvOnbCopyright = findViewById(R.id.tvOnbCopyright)
-        btnOnbBack = findViewById(R.id.btnOnbBack)
-        btnOnbPrimary = findViewById(R.id.btnOnbPrimary)
-
-        val versionName = try {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-        } catch (_: Exception) {
-            ""
-        }
-        tvOnbCopyright.text = getString(R.string.onb_copyright_footer, versionName)
-    }
-
     private fun setupListeners() {
-        cardLangRu.setOnClickListener {
+        binding.cardLangRu.setOnClickListener {
             if (!LocaleHelper.isRussian(this)) {
                 LocaleHelper.setLanguage(this, "ru")
             } else {
@@ -173,7 +140,7 @@ class OnboardingActivity : AppCompatActivity() {
             }
         }
 
-        cardLangEn.setOnClickListener {
+        binding.cardLangEn.setOnClickListener {
             if (LocaleHelper.isRussian(this)) {
                 LocaleHelper.setLanguage(this, "en")
             } else {
@@ -181,13 +148,13 @@ class OnboardingActivity : AppCompatActivity() {
             }
         }
 
-        cbAcceptRisks.setOnCheckedChangeListener { _, _ ->
+        binding.cbAcceptRisks.setOnCheckedChangeListener { _, _ ->
             if (currentStep == STEP_DISCLAIMER) {
                 updateDisclaimerButton()
             }
         }
 
-        btnOpenGithubIssues.setOnClickListener {
+        binding.btnOpenGithubIssues.setOnClickListener {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_ISSUES_URL)))
             } catch (_: Exception) {
@@ -195,11 +162,11 @@ class OnboardingActivity : AppCompatActivity() {
             }
         }
 
-        btnOnbBack.setOnClickListener {
+        binding.btnOnbBack.setOnClickListener {
             goBackStep()
         }
 
-        btnOnbPrimary.setOnClickListener {
+        binding.btnOnbPrimary.setOnClickListener {
             if (infoOnly) {
                 finish()
                 return@setOnClickListener
@@ -210,7 +177,7 @@ class OnboardingActivity : AppCompatActivity() {
                     renderStep()
                 }
                 STEP_DISCLAIMER -> {
-                    if (timerSecondsLeft == 0 && cbAcceptRisks.isChecked) {
+                    if (timerSecondsLeft == 0 && binding.cbAcceptRisks.isChecked) {
                         currentStep = STEP_COMPAT
                         renderStep()
                     }
@@ -252,52 +219,52 @@ class OnboardingActivity : AppCompatActivity() {
     private fun renderStep() {
         disclaimerTimerJob?.cancel()
 
-        stepLanguage.visibility = if (currentStep == STEP_LANG) View.VISIBLE else View.GONE
-        stepDisclaimer.visibility = if (currentStep == STEP_DISCLAIMER) View.VISIBLE else View.GONE
-        stepCompat.visibility = if (currentStep == STEP_COMPAT) View.VISIBLE else View.GONE
+        binding.stepLanguage.visibility = if (currentStep == STEP_LANG) View.VISIBLE else View.GONE
+        binding.stepDisclaimer.visibility = if (currentStep == STEP_DISCLAIMER) View.VISIBLE else View.GONE
+        binding.stepCompat.visibility = if (currentStep == STEP_COMPAT) View.VISIBLE else View.GONE
 
         if (infoOnly) {
-            tvOnbStep.visibility = View.GONE
-            btnOnbBack.visibility = View.GONE
-            btnOnbPrimary.isEnabled = true
-            btnOnbPrimary.alpha = 1.0f
-            btnOnbPrimary.text = getString(R.string.onb_btn_close)
+            binding.tvOnbStep.visibility = View.GONE
+            binding.btnOnbBack.visibility = View.GONE
+            binding.btnOnbPrimary.isEnabled = true
+            binding.btnOnbPrimary.alpha = 1.0f
+            binding.btnOnbPrimary.text = getString(R.string.onb_btn_close)
             return
         }
 
-        tvOnbStep.visibility = View.VISIBLE
-        tvOnbStep.text = getString(R.string.onb_step_counter, currentStep + 1)
+        binding.tvOnbStep.visibility = View.VISIBLE
+        binding.tvOnbStep.text = getString(R.string.onb_step_counter, currentStep + 1)
 
         when (currentStep) {
             STEP_LANG -> {
                 updateLangSelection()
-                btnOnbBack.visibility = View.GONE
-                btnOnbPrimary.isEnabled = true
-                btnOnbPrimary.alpha = 1.0f
-                btnOnbPrimary.text = getString(R.string.onb_btn_next)
+                binding.btnOnbBack.visibility = View.GONE
+                binding.btnOnbPrimary.isEnabled = true
+                binding.btnOnbPrimary.alpha = 1.0f
+                binding.btnOnbPrimary.text = getString(R.string.onb_btn_next)
             }
             STEP_DISCLAIMER -> {
-                btnOnbBack.visibility = View.VISIBLE
+                binding.btnOnbBack.visibility = View.VISIBLE
                 updateDisclaimerButton()
                 if (timerSecondsLeft > 0) {
                     startDisclaimerTimer()
                 }
             }
             STEP_COMPAT -> {
-                btnOnbBack.visibility = View.VISIBLE
-                btnOnbPrimary.isEnabled = true
-                btnOnbPrimary.alpha = 1.0f
-                btnOnbPrimary.text = getString(R.string.onb_btn_start)
+                binding.btnOnbBack.visibility = View.VISIBLE
+                binding.btnOnbPrimary.isEnabled = true
+                binding.btnOnbPrimary.alpha = 1.0f
+                binding.btnOnbPrimary.text = getString(R.string.onb_btn_start)
             }
         }
     }
 
     private fun updateLangSelection() {
         val ru = LocaleHelper.isRussian(this)
-        tvLangRuCheck.visibility = if (ru) View.VISIBLE else View.INVISIBLE
-        tvLangEnCheck.visibility = if (!ru) View.VISIBLE else View.INVISIBLE
-        cardLangRu.alpha = if (ru) 1.0f else 0.7f
-        cardLangEn.alpha = if (!ru) 1.0f else 0.7f
+        binding.tvLangRuCheck.visibility = if (ru) View.VISIBLE else View.INVISIBLE
+        binding.tvLangEnCheck.visibility = if (!ru) View.VISIBLE else View.INVISIBLE
+        binding.cardLangRu.alpha = if (ru) 1.0f else 0.7f
+        binding.cardLangEn.alpha = if (!ru) 1.0f else 0.7f
     }
 
     private fun startDisclaimerTimer() {
@@ -313,10 +280,10 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun updateDisclaimerButton() {
-        val canProceed = timerSecondsLeft == 0 && cbAcceptRisks.isChecked
-        btnOnbPrimary.isEnabled = canProceed
-        btnOnbPrimary.alpha = if (canProceed) 1.0f else 0.45f
-        btnOnbPrimary.text = if (timerSecondsLeft > 0) {
+        val canProceed = timerSecondsLeft == 0 && binding.cbAcceptRisks.isChecked
+        binding.btnOnbPrimary.isEnabled = canProceed
+        binding.btnOnbPrimary.alpha = if (canProceed) 1.0f else 0.45f
+        binding.btnOnbPrimary.text = if (timerSecondsLeft > 0) {
             getString(R.string.onb_btn_next_timer, timerSecondsLeft)
         } else {
             getString(R.string.onb_btn_next)

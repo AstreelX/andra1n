@@ -1,0 +1,119 @@
+package net.astreel.andra1n.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ToolRunnerTest {
+
+    @Test
+    fun `buildArgs for checkra1n default uses cli flag`() {
+        val args = ToolRunner.buildArgs(
+            ToolRunner.RunConfig(toolType = ToolType.CHECKRA1N)
+        )
+        assertEquals(listOf("-c"), args)
+    }
+
+    @Test
+    fun `buildArgs for checkra1n includes all enabled flags in order`() {
+        val args = ToolRunner.buildArgs(
+            ToolRunner.RunConfig(
+                toolType = ToolType.CHECKRA1N,
+                verboseLogging = true,
+                verboseBoot = true,
+                safeMode = true,
+                forceRevert = true
+            )
+        )
+        assertEquals(listOf("-c", "-v", "-V", "-s", "--force-revert"), args)
+    }
+
+    @Test
+    fun `buildArgs for palera1n rootless by default`() {
+        val args = ToolRunner.buildArgs(
+            ToolRunner.RunConfig(toolType = ToolType.PALERA1N)
+        )
+        assertEquals(listOf("-l"), args)
+    }
+
+    @Test
+    fun `buildArgs for palera1n rootful with create fakefs`() {
+        val args = ToolRunner.buildArgs(
+            ToolRunner.RunConfig(
+                toolType = ToolType.PALERA1N,
+                palera1nRootful = true,
+                palera1nCreateFakefs = true
+            )
+        )
+        assertEquals(listOf("-f", "-c"), args)
+    }
+
+    @Test
+    fun `buildArgs for palera1n rootful partial fakefs takes precedence over create fakefs`() {
+        val args = ToolRunner.buildArgs(
+            ToolRunner.RunConfig(
+                toolType = ToolType.PALERA1N,
+                palera1nRootful = true,
+                palera1nCreateFakefs = true,
+                palera1nPartialFakefs = true,
+                verboseBoot = true
+            )
+        )
+        assertEquals(listOf("-f", "-B", "-V"), args)
+    }
+
+    @Test
+    fun `buildArgs for palera1n rootless ignores fakefs flags`() {
+        val args = ToolRunner.buildArgs(
+            ToolRunner.RunConfig(
+                toolType = ToolType.PALERA1N,
+                palera1nRootful = false,
+                palera1nCreateFakefs = true,
+                palera1nPartialFakefs = true
+            )
+        )
+        assertEquals(listOf("-l"), args)
+    }
+
+    @Test
+    fun `buildArgs for gaster pwn and reset`() {
+        assertEquals(
+            listOf("pwn"),
+            ToolRunner.buildArgs(
+                ToolRunner.RunConfig(toolType = ToolType.GASTER, gasterReset = false)
+            )
+        )
+        assertEquals(
+            listOf("reset"),
+            ToolRunner.buildArgs(
+                ToolRunner.RunConfig(toolType = ToolType.GASTER, gasterReset = true)
+            )
+        )
+    }
+
+    @Test
+    fun `buildArgs for argumentless pwn tools returns empty list`() {
+        val tools = listOf(
+            ToolType.PRIMEPWN,
+            ToolType.A6BARKING,
+            ToolType.A6MEOWING
+        )
+        for (tool in tools) {
+            assertEquals(
+                emptyList<String>(),
+                ToolRunner.buildArgs(
+                    ToolRunner.RunConfig(
+                        toolType = tool,
+                        verboseLogging = true,
+                        safeMode = true
+                    )
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `stripAnsi removes color escapes and carriage returns`() {
+        val input = "\u001B[1;32m[INFO]\u001B[0m Booting PongoOS...\r"
+        assertEquals("[INFO] Booting PongoOS...", ToolRunner.stripAnsi(input))
+    }
+}

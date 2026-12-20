@@ -15,73 +15,12 @@ import java.util.Locale
  */
 object AppleUsbDetector {
 
-    const val APPLE_VID = 0x05AC
-    const val PID_DFU = 0x1227
-    const val PID_RECOVERY = 0x1281
-    const val PID_WTF = 0x1222
-    const val PID_PONGO = 0x1338
-    const val PID_PONGO_PALERA1N = 0x4141
-
-    enum class DeviceMode(val title: String) {
-        DISCONNECTED("Устройство не подключено"),
-        DFU("DFU Mode"),
-        PWNDFU("pwnDFU Mode"),
-        RECOVERY("Recovery Mode"),
-        NORMAL("Normal Mode (iOS)"),
-        PONGO("PongoOS / Checkra1n"),
-        WTF("WTF Mode")
-    }
-
-    data class DetectedDevice(
-        val mode: DeviceMode,
-        val vendorId: Int = 0,
-        val productId: Int = 0,
-        val productName: String? = null,
-        val devicePath: String? = null,
-        val interfaceCount: Int = 0,
-        val source: String = "",
-        val serialNumber: String? = null
-    ) {
-        val isConnected: Boolean get() = mode != DeviceMode.DISCONNECTED
-        val isAnyDfu: Boolean get() = mode == DeviceMode.DFU || mode == DeviceMode.PWNDFU
-        val hexPid: String get() = String.format("0x%04X", productId)
-        val pwndTag: String?
-            get() = serialNumber?.let { Regex("PWND:\\[[^\\]]+\\]", RegexOption.IGNORE_CASE).find(it)?.value }
-        val cpidHex: String?
-            get() = serialNumber?.let {
-                Regex("CPID:([0-9A-Fa-f]{4})", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.uppercase()
-            }
-        val chipName: String?
-            get() = when (cpidHex) {
-                "8720" -> "S5L8720"
-                "8920" -> "S5L8920"
-                "8922" -> "S5L8922"
-                "8930" -> "A4"
-                "8940", "8942" -> "A5"
-                "8945" -> "A5X"
-                "8950" -> "A6"
-                "8955" -> "A6X"
-                "8960", "8965" -> "A7"
-                "7000" -> "A8"
-                "7001" -> "A8X"
-                "8000", "8003" -> "A9"
-                "8001" -> "A9X"
-                "8010" -> "A10"
-                "8011" -> "A10X"
-                "8015" -> "A11"
-                else -> null
-            }
-        /**
-         * true — A10/A11 (кнопки VolDown + Power), false — S5L8720–A9 (Home + Power), null — чип неизвестен.
-         */
-        val isA10A11Chip: Boolean?
-            get() = when (cpidHex) {
-                "8010", "8011", "8015" -> true
-                "8720", "8920", "8922", "8930", "8940", "8942", "8945",
-                "8950", "8955", "8960", "8965", "7000", "7001", "8000", "8001", "8003" -> false
-                else -> null
-            }
-    }
+    const val APPLE_VID = AppleDeviceParser.APPLE_VID
+    const val PID_DFU = AppleDeviceParser.PID_DFU
+    const val PID_RECOVERY = AppleDeviceParser.PID_RECOVERY
+    const val PID_WTF = AppleDeviceParser.PID_WTF
+    const val PID_PONGO = AppleDeviceParser.PID_PONGO
+    const val PID_PONGO_PALERA1N = AppleDeviceParser.PID_PONGO_PALERA1N
 
     @Volatile
     private var cachedSerialKey: String? = null
@@ -132,9 +71,7 @@ object AppleUsbDetector {
         cachedSerialValue = null
     }
 
-    private fun hasPwndSerial(serial: String?): Boolean {
-        return serial != null && serial.contains("PWND:[", ignoreCase = true)
-    }
+    private fun hasPwndSerial(serial: String?): Boolean = AppleDeviceParser.hasPwndSerial(serial)
 
     suspend fun detect(
         context: Context,
@@ -465,13 +402,7 @@ object AppleUsbDetector {
         RootShell.exec(cmd).output
     }
 
-    private fun mapPidToMode(pid: Int): DeviceMode = when (pid) {
-        PID_DFU -> DeviceMode.DFU
-        PID_RECOVERY -> DeviceMode.RECOVERY
-        PID_PONGO, PID_PONGO_PALERA1N -> DeviceMode.PONGO
-        PID_WTF -> DeviceMode.WTF
-        else -> DeviceMode.NORMAL
-    }
+    private fun mapPidToMode(pid: Int): DeviceMode = AppleDeviceParser.mapPidToMode(pid)
 
     /**
      * Устраняет гонку Android ueventd vs checkra1n (error code: -76 ENOENT):
