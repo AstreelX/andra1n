@@ -1,0 +1,45 @@
+name: Device Compatibility Report
+description: Submit a tested Android host + Apple device combination for the README compatibility tables
+labels: ["compatibility"]
+body:
+  - type: input
+    id: host
+    attributes:
+      label: Android host (model, SoC, Android version, root)
+      placeholder: "Xiaomi 12X (Snapdragon 870), Android 13, Magisk"
+    validations:
+      required: true
+
+  - type: input
+    id: apple_device
+    attributes:
+      label: Target Apple device & iOS version
+      placeholder: "iPhone 7, iOS 15.8.3"
+    validations:
+      required: true
+
+  - type: input
+    id: tool_result
+    attributes:
+      label: Tool used & result
+      description: Which tool(s) you tested (`primepwn`, `a6barking`, `gaster`, `checkra1n`, `palera1n`) and whether it worked, was flaky, or failed.
+      placeholder: "palera1n v2.4 (-l): worked on first try"
+    validations:
+      required: true
+
+  - type: input
+    id: connection
+    attributes:
+      label: Cable / OTG setup
+      placeholder: "USB-C to USB-A OTG adapter + USB-A to Lightning"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostic log file
+      description: Attach the `.txt` log file from `Download/andra1n/` (or long-press the `andra1n` title).
+      placeholder: "Attach andra1n_YYYYMMDD_HHmmss.txt here..."
+    validations:
+      required: true

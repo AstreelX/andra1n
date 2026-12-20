@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a bug, crash, or failed exploit run
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read the **Troubleshooting** and **Known limitations** sections in the README before opening an issue.
+        The diagnostic log already contains host SoC, kernel, ROM, Android version, app version, CPID, and flags.
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened & steps to reproduce
+      description: Describe step by step what you did and where it broke.
+      placeholder: |
+        1. Selected palera1n v2.4 with -l
+        2. Connected iPhone X in DFU via USB-A OTG adapter
+        3. Tapped START JAILBREAK -> stalled at ...
+    validations:
+      required: true
+
+  - type: input
+    id: connection
+    attributes:
+      label: Connection setup & root solution
+      description: Cable type, OTG adapter / USB hub, and root manager (Magisk / KernelSU / APatch + version).
+      placeholder: "USB-C to USB-A OTG + USB-A to Lightning, Magisk 28.0"
+    validations:
+      required: true
+
+  - type: input
+    id: apple_device
+    attributes:
+      label: Target Apple device & iOS version
+      placeholder: "iPhone 6s, iOS 15.8.3"
+    validations:
+      required: true
+
+  - type: input
+    id: recovery
+    attributes:
+      label: Did the device recover?
+      description: Whether the device booted normally afterwards, and how you exited DFU/Recovery if it got stuck.
+      placeholder: "Yes, forced reboot with Home + Power"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostic log file
+      description: Attach the `.txt` log file (long-press the `andra1n` title in the app, or find it in `Download/andra1n/`). Drag-and-drop it below.
+      placeholder: "Attach andra1n_YYYYMMDD_HHmmss.txt here..."
+    validations:
+      required: true
