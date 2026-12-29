@@ -31,7 +31,7 @@ enum class PresetBinary(
         fileName = "preset_primepwn",
         displayTitle = "primepwn",
         downloadUrl = "https://github.com/deeptypeflow/primepwn/releases/download/0.5/primepwn",
-        sha256 = "096f21f4bd931f986898f7e083e4ceba5db2da29ec0f6943ea1c1fca28aecf17",
+        sha256 = "63522ee631cdb774b4d419fe11fafba124902dd4faabecf0a4c81713097a0aab",
         isZipArchive = false
     ),
     A6BARKING(

@@ -114,7 +114,7 @@ open class ToolRunner {
                     }
                     val clean = stripAnsi(rawLine)
                     if (clean.isNotEmpty()) {
-                        onLine(clean)
+                        onLine(rawLine.trimEnd('\r'))
                     }
                 }
             }

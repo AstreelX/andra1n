@@ -15,6 +15,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.Locale
 
 /**
  * Обёртка для выполнения команд от имени root (Magisk / KernelSU / APatch).
@@ -233,6 +234,28 @@ object RootShell {
     /**
      * Принудительно завершает любые зависшие экземпляры запущенного инструмента.
      */
+    suspend fun detectRootType(): String? = withContext(Dispatchers.IO) {
+        val script = """
+            if [ -d /data/adb/ksu ] || [ -f /data/adb/ksu/bin/ksud ] || command -v ksud >/dev/null 2>&1; then
+              echo "KSU"
+            elif [ -d /data/adb/ap ] || [ -f /data/adb/ap/bin/apd ] || command -v apd >/dev/null 2>&1; then
+              echo "AP"
+            elif [ -d /data/adb/magisk ] || [ -f /data/adb/magisk/magisk64 ] || command -v magisk >/dev/null 2>&1; then
+              echo "MAGISK"
+            else
+              echo "UNKNOWN"
+            fi
+        """.trimIndent()
+        val res = exec(script, timeoutMs = 8000L)
+        val out = res.output.uppercase(Locale.US)
+        when {
+            out.contains("KSU") -> "KernelSU"
+            out.contains("MAGISK") -> "Magisk"
+            out.contains("\nAP") || out.startsWith("AP") || out.contains("APATCH") -> "APatch"
+            else -> null
+        }
+    }
+
     suspend fun killToolProcess(pid: Int? = null) = withContext(Dispatchers.IO) {
         val parts = mutableListOf<String>()
         if (pid != null && pid > 0) {

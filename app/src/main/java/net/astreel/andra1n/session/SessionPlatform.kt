@@ -28,6 +28,8 @@ interface SessionPlatform {
     suspend fun resetAppleUsb(): Boolean
     suspend fun triggerAppleUsbHotplug(): Boolean
     suspend fun collectUsbErrorSnapshot(): String
+    suspend fun startUsbBinder(): Boolean
+    suspend fun stopUsbBinder(): Boolean
 }
 
 class AndroidSessionPlatform(
@@ -58,4 +60,6 @@ class AndroidSessionPlatform(
     override suspend fun resetAppleUsb(): Boolean = AppleUsbDetector.resetAppleUsb()
     override suspend fun triggerAppleUsbHotplug(): Boolean = AppleUsbDetector.triggerAppleUsbHotplug()
     override suspend fun collectUsbErrorSnapshot(): String = AppleUsbDetector.collectUsbErrorSnapshot()
+    override suspend fun startUsbBinder(): Boolean = AppleUsbDetector.startUsbBinder()
+    override suspend fun stopUsbBinder(): Boolean = AppleUsbDetector.stopUsbBinder()
 }

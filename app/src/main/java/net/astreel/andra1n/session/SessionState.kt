@@ -3,6 +3,7 @@ package net.astreel.andra1n.session
 import androidx.annotation.StringRes
 import net.astreel.andra1n.core.DetectedDevice
 import net.astreel.andra1n.core.DeviceMode
+import net.astreel.andra1n.core.LogStore.LogSource
 import net.astreel.andra1n.core.LogStore.LogType
 import net.astreel.andra1n.core.ToolRunner
 
@@ -33,7 +34,8 @@ sealed interface SessionEvent {
     data class LogRaw(
         val message: String,
         val type: LogType,
-        val writeToFile: Boolean = true
+        val writeToFile: Boolean = true,
+        val source: LogSource? = null
     ) : SessionEvent
 
     data class StartAutoDfuTimer(

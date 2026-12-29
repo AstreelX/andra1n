@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import net.astreel.andra1n.R
@@ -23,6 +24,10 @@ object LogStore {
         NORMAL, INFO, SUCCESS, WARN, ERROR
     }
 
+    enum class LogSource {
+        APP, USB, TOOL
+    }
+
     sealed class Entry {
         abstract val timestamp: String
         abstract val type: LogType
@@ -30,7 +35,8 @@ object LogStore {
         data class Raw(
             override val timestamp: String,
             val text: String,
-            override val type: LogType
+            override val type: LogType,
+            val source: LogSource = LogSource.APP
         ) : Entry()
 
         data class Res(
@@ -45,6 +51,7 @@ object LogStore {
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val entries = mutableListOf<Entry>()
     private val lock = Any()
+    private val tagRegex = Regex("^(\\[[A-Za-z0-9_]{1,16}\\])\\s*")
 
     @Volatile
     var isInitialized: Boolean = false
@@ -67,8 +74,12 @@ object LogStore {
         isInitialized = true
     }
 
-    fun addRaw(text: String, type: LogType): Pair<Entry, Boolean> {
-        val entry = Entry.Raw(timeFormat.format(Date()), text, type)
+    fun addRaw(text: String, type: LogType): Pair<Entry, Boolean> =
+        addRaw(text, type, null)
+
+    fun addRaw(text: String, type: LogType, source: LogSource?): Pair<Entry, Boolean> {
+        val src = source ?: if (text.startsWith("[USB")) LogSource.USB else LogSource.APP
+        val entry = Entry.Raw(timeFormat.format(Date()), text, type, src)
         val trimmed = synchronized(lock) {
             entries.add(entry)
             trimLocked()
@@ -106,7 +117,45 @@ object LogStore {
         return sb
     }
 
+    private fun appendColored(sb: SpannableStringBuilder, text: String, color: Int) {
+        val start = sb.length
+        sb.append(text)
+        sb.setSpan(
+            ForegroundColorSpan(color),
+            start,
+            sb.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+    }
+
     private fun appendFormatted(context: Context, sb: SpannableStringBuilder, entry: Entry) {
+        val ts = "[${entry.timestamp}] "
+        val tsStart = sb.length
+        sb.append(ts)
+        val tsEnd = sb.length
+        sb.setSpan(RelativeSizeSpan(0.78f), tsStart, tsEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(context, R.color.text_muted)),
+            tsStart,
+            tsEnd,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+
+        if (entry is Entry.Raw && entry.source == LogSource.TOOL) {
+            // Вывод бинарника: цвета из ANSI, если их нет — белый.
+            val segments = Ansi.parse(entry.text)
+            if (segments.isEmpty()) {
+                sb.append("\n")
+                return
+            }
+            for (segment in segments) {
+                val color = segment.color ?: ContextCompat.getColor(context, R.color.text_primary)
+                appendColored(sb, segment.text, color)
+            }
+            sb.append("\n")
+            return
+        }
+
         val msg = when (entry) {
             is Entry.Raw -> entry.text
             is Entry.Res -> {
@@ -117,22 +166,33 @@ object LogStore {
                 }
             }
         }
-        val line = "[${entry.timestamp}] $msg\n"
-        val start = sb.length
-        sb.append(line)
-        val colorRes = when (entry.type) {
-            LogType.NORMAL -> R.color.text_primary
-            LogType.INFO -> R.color.accent_blue
-            LogType.SUCCESS -> R.color.accent_green
-            LogType.WARN -> R.color.accent_amber
-            LogType.ERROR -> R.color.accent_red
-        }
-        sb.setSpan(
-            ForegroundColorSpan(ContextCompat.getColor(context, colorRes)),
-            start,
-            sb.length,
-            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+
+        val isUsb = msg.startsWith("[USB") || (entry is Entry.Raw && entry.source == LogSource.USB)
+        val baseColor = ContextCompat.getColor(
+            context,
+            if (isUsb) R.color.accent_green else R.color.accent_blue
         )
+
+        val tag = tagRegex.find(msg)
+        if (tag != null) {
+            val tagText = tag.groupValues[1]
+            val rest = msg.substring(tag.range.last + 1)
+            val tagStart = sb.length
+            sb.append(tagText)
+            val tagEnd = sb.length
+            if (rest.isNotEmpty()) sb.append(" ")
+            sb.setSpan(RelativeSizeSpan(0.78f), tagStart, tagEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(
+                ForegroundColorSpan(ContextCompat.getColor(context, R.color.text_muted)),
+                tagStart,
+                tagEnd,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            if (rest.isNotEmpty()) appendColored(sb, rest, baseColor)
+        } else {
+            appendColored(sb, msg, baseColor)
+        }
+        sb.append("\n")
     }
 
     fun plainText(context: Context): String = render(context).toString()

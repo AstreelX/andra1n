@@ -16,7 +16,10 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.util.Log
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,11 +40,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.astreel.andra1n.core.AppleUsbDetector
 import net.astreel.andra1n.core.BinaryManager
+import net.astreel.andra1n.core.ChipCompatibility
+import net.astreel.andra1n.core.CrashRecovery
 import net.astreel.andra1n.core.DetectedDevice
 import net.astreel.andra1n.core.DeviceMode
+import net.astreel.andra1n.core.DfuChipProfile
 import net.astreel.andra1n.core.DiagnosticLogger
 import net.astreel.andra1n.core.LocaleHelper
 import net.astreel.andra1n.core.LogStore
+import net.astreel.andra1n.core.LogStore.LogSource
 import net.astreel.andra1n.core.LogStore.LogType
 import net.astreel.andra1n.core.PresetBinary
 import net.astreel.andra1n.core.RootShell
@@ -55,14 +62,24 @@ import net.astreel.andra1n.session.ExploitSessionViewModel
 import net.astreel.andra1n.session.SessionEvent
 import net.astreel.andra1n.session.SessionState
 import net.astreel.andra1n.session.ToolOutputParser
+import net.astreel.andra1n.ui.AppDialog
 import net.astreel.andra1n.ui.BinarySheetDialog
+import net.astreel.andra1n.ui.ChipDetectedDialog
 import net.astreel.andra1n.ui.DfuTimerController
 import net.astreel.andra1n.ui.UpdateDialog
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val STATE_A10_A11_DFU = "state_a10_a11_dfu"
+        private const val STATE_DFU_PROFILE = "state_dfu_profile"
+        private const val LOG_VIEW_PREFS = "andra1n_log_view_prefs"
+        private const val KEY_LOG_FONT_SP = "log_font_sp_v2"
+        private const val DEFAULT_LOG_FONT_SP = 9.5f
+        private val LOG_FONT_SIZES = floatArrayOf(9.5f, 10.5f, 11.5f, 12.5f, 13.5f, 14.5f, 16.0f)
+
+        @Volatile
+        private var crashHandlerInstalled = false
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -71,11 +88,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var session: ExploitSessionController
     private lateinit var dfuTimer: DfuTimerController
 
-    private var isA10A11Dfu = false
+    private var dfuProfile = DfuChipProfile.UP_TO_A9
     private var currentToolType = ToolType.CHECKRA1N
+    private var currentDevice = DetectedDevice(DeviceMode.DISCONNECTED)
+    private var lastChipPopupCpid: String? = null
+    private var lastIncompatibleWarnKey: String? = null
     private var lastLoggedMode = DeviceMode.DISCONNECTED
     private var lastLoggedPath: String? = null
     private var usbPollJob: Job? = null
+
+    private var logFontSp = DEFAULT_LOG_FONT_SP
+    private var detectedRootManager: String? = null
 
     @Volatile
     private var isDownloadingBinary = false
@@ -115,12 +138,15 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val pendingCrashLog = CrashRecovery.consumePendingCrash(this)
+
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemBarInsets(binding.rootContainer)
 
         binaryManager = BinaryManager(this)
         diagLogger = LogStore.ensureLogger(this)
+        installCrashHandler()
         session = ViewModelProvider(this)[ExploitSessionViewModel::class.java].controller
         dfuTimer = DfuTimerController(
             context = this,
@@ -137,15 +163,19 @@ class MainActivity : AppCompatActivity() {
         val appVer = resolveAppVersion()
         applyAppTitleWithVersion(appVer)
 
-        isA10A11Dfu = savedInstanceState?.getBoolean(STATE_A10_A11_DFU, false) ?: false
-        binding.btnDfuChip.text = if (isA10A11Dfu) "A10–A11" else "A7–A9"
+        dfuProfile = savedInstanceState?.getString(STATE_DFU_PROFILE)
+            ?.let { runCatching { DfuChipProfile.valueOf(it) }.getOrNull() }
+            ?: DfuChipProfile.UP_TO_A9
+        updateDfuChipButton()
 
+        loadLogViewPrefs()
         setupListeners()
         observeSession()
         refreshBinaryStatus()
         updateCommandPreview()
-        dfuTimer.resetHint(isA10A11Dfu)
+        dfuTimer.resetHint(dfuProfile)
         renderLogsToView()
+        binding.scrollLogs.post { applyLogDisplayOptions() }
 
         if (!LogStore.isInitialized) {
             LogStore.markInitialized()
@@ -155,6 +185,10 @@ class MainActivity : AppCompatActivity() {
             checkForUpdatesSilently(appVer)
         } else {
             checkRootAndUsb(logInit = false)
+        }
+
+        if (pendingCrashLog != null) {
+            showCrashDialog(pendingCrashLog)
         }
     }
 
@@ -212,7 +246,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(STATE_A10_A11_DFU, isA10A11Dfu)
+        outState.putString(STATE_DFU_PROFILE, dfuProfile.name)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CrashRecovery.markForeground(this)
+    }
+
+    override fun onPause() {
+        CrashRecovery.markBackground(this)
+        super.onPause()
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -289,8 +333,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderSessionState(state: SessionState) {
         val busy = state.isBusy
-        binding.btnStart.isEnabled = !busy
-        binding.btnStart.alpha = if (busy) 0.45f else 1.0f
+        val chipBlocked = isCurrentToolBlockedByChip()
+        binding.btnStart.isEnabled = !busy && !chipBlocked
+        binding.btnStart.alpha = if (busy || chipBlocked) 0.45f else 1.0f
         binding.btnStart.text = when {
             state.isWaitingDfu -> getString(R.string.btn_waiting_dfu)
             busy -> getString(R.string.btn_running)
@@ -306,6 +351,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateStartButtonIfIdle() {
+        if (!::binding.isInitialized) return
+        val state = session.state.value
+        if (!state.isBusy) {
+            renderSessionState(state)
+        }
+    }
+
+    private fun isCurrentToolBlockedByChip(): Boolean =
+        ChipCompatibility.isSupported(currentToolType, currentDevice.cpidHex) == false
+
+    private fun chipDisplayName(device: DetectedDevice): String {
+        val chip = device.chipName ?: return "Apple"
+        return if (chip.startsWith("A") && !chip.startsWith("Apple")) "Apple $chip" else chip
+    }
+
     private fun handleSessionEvent(event: SessionEvent) {
         when (event) {
             is SessionEvent.LogRes -> appendLogRes(
@@ -314,14 +375,19 @@ class MainActivity : AppCompatActivity() {
                 *event.args.toTypedArray(),
                 writeToFile = event.writeToFile
             )
-            is SessionEvent.LogRaw -> appendLogRaw(event.message, event.type, writeToFile = event.writeToFile)
+            is SessionEvent.LogRaw -> appendLogRaw(
+                event.message,
+                event.type,
+                writeToFile = event.writeToFile,
+                source = event.source
+            )
             is SessionEvent.StartAutoDfuTimer -> {
                 appendLogRes(R.string.log_dfu_wait_launch, LogType.WARN, localizedModeTitle(event.modeForLog))
-                dfuTimer.start(isA10A11 = isA10A11Dfu, fromNormalMode = event.fromNormalMode, autoTriggered = true)
+                dfuTimer.start(profile = dfuProfile, fromNormalMode = event.fromNormalMode, autoTriggered = true)
             }
             is SessionEvent.CancelDfuTimer -> {
                 if (dfuTimer.isActive) {
-                    dfuTimer.stop(isA10A11Dfu, logCancel = event.logCancel)
+                    dfuTimer.stop(dfuProfile, logCancel = event.logCancel)
                 }
             }
             is SessionEvent.ShowA7MediaTekWarning -> showA7MediaTekWarningDialog(event.config)
@@ -331,8 +397,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.tvAppTitle.setOnLongClickListener {
-            diagLogger.log("UI", "Long-click title: share log file")
-            shareLogFile()
+            diagLogger.log("UI", "Long-click title: collect system dump & share log")
+            lifecycleScope.launch {
+                val dump = AppleUsbDetector.collectSystemDump()
+                diagLogger.logBlock("SYSDIAG", "System USB services dump", dump)
+                diagLogger.flush()
+                shareLogFile()
+            }
             true
         }
 
@@ -354,25 +425,12 @@ class MainActivity : AppCompatActivity() {
         binding.btnPickBinary.setOnClickListener {
             if (isDownloadingBinary || session.isRunnerActive) return@setOnClickListener
             diagLogger.log("UI", "Click: Pick binary menu")
-            BinarySheetDialog.show(
-                context = this,
-                binaryManager = binaryManager,
-                onSelectPreset = { preset ->
-                    if (binaryManager.selectPreset(preset)) {
-                        refreshBinaryStatus()
-                        appendLogRes(R.string.log_switched_preset, LogType.SUCCESS, preset.displayTitle)
-                    }
-                },
-                onDownloadPreset = { preset -> downloadPresetBinary(preset) },
-                onPickLocalFile = {
-                    diagLogger.log("UI", "Click: Pick local binary file")
-                    showLocalImportWarningDialog()
-                }
-            )
+            openBinarySheet()
         }
 
         val logFlagsChanged = {
             updateCommandPreview()
+            updateStartButtonIfIdle()
             diagLogger.log(
                 "UI",
                 "Flags changed (${currentToolType.displayName}): ${ToolRunner.buildArgs(currentRunConfig()).joinToString(" ")}"
@@ -411,10 +469,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnDfuChip.setOnClickListener {
-            isA10A11Dfu = !isA10A11Dfu
-            binding.btnDfuChip.text = if (isA10A11Dfu) "A10–A11" else "A7–A9"
+            dfuProfile = when (dfuProfile) {
+                DfuChipProfile.UP_TO_A9 -> DfuChipProfile.A10
+                DfuChipProfile.A10 -> DfuChipProfile.A11
+                DfuChipProfile.A11 -> DfuChipProfile.UP_TO_A9
+            }
+            updateDfuChipButton()
             if (!dfuTimer.isActive) {
-                dfuTimer.resetHint(isA10A11Dfu)
+                dfuTimer.resetHint(dfuProfile)
             }
             diagLogger.log("UI", "Click: DFU chip=${binding.btnDfuChip.text}")
         }
@@ -422,11 +484,11 @@ class MainActivity : AppCompatActivity() {
         binding.btnDfuTimer.setOnClickListener {
             if (dfuTimer.isActive) {
                 diagLogger.log("UI", "Click: DFU timer cancel")
-                dfuTimer.stop(isA10A11Dfu, logCancel = true)
+                dfuTimer.stop(dfuProfile, logCancel = true)
             } else {
                 diagLogger.log("UI", "Click: DFU timer start (${binding.btnDfuChip.text})")
                 dfuTimer.start(
-                    isA10A11 = isA10A11Dfu,
+                    profile = dfuProfile,
                     fromNormalMode = session.device.value.mode == DeviceMode.NORMAL,
                     autoTriggered = false
                 )
@@ -454,6 +516,56 @@ class MainActivity : AppCompatActivity() {
             binding.tvLogs.text = ""
             diagLogger.log("UI", "Log view cleared by user")
         }
+
+        binding.btnFontMinus.setOnClickListener {
+            val current = logFontSp
+            val smaller = LOG_FONT_SIZES.lastOrNull { it < current - 0.05f } ?: LOG_FONT_SIZES.first()
+            if (smaller != current) {
+                logFontSp = smaller
+                saveLogViewPrefs()
+                applyLogDisplayOptions()
+                diagLogger.log("UI", "Log font size changed to $logFontSp sp")
+            }
+        }
+
+        binding.btnFontPlus.setOnClickListener {
+            val current = logFontSp
+            val bigger = LOG_FONT_SIZES.firstOrNull { it > current + 0.05f } ?: LOG_FONT_SIZES.last()
+            if (bigger != current) {
+                logFontSp = bigger
+                saveLogViewPrefs()
+                applyLogDisplayOptions()
+                diagLogger.log("UI", "Log font size changed to $logFontSp sp")
+            }
+        }
+    }
+
+    private fun updateDfuChipButton() {
+        val res = when (dfuProfile) {
+            DfuChipProfile.UP_TO_A9 -> R.string.dfu_chip_up_to_a9
+            DfuChipProfile.A10 -> R.string.dfu_chip_a10
+            DfuChipProfile.A11 -> R.string.dfu_chip_a11_plus
+        }
+        binding.btnDfuChip.text = getString(res)
+    }
+
+    private fun openBinarySheet() {
+        BinarySheetDialog.show(
+            context = this,
+            binaryManager = binaryManager,
+            connectedCpid = currentDevice.cpidHex,
+            onSelectPreset = { preset ->
+                if (binaryManager.selectPreset(preset)) {
+                    refreshBinaryStatus()
+                    appendLogRes(R.string.log_switched_preset, LogType.SUCCESS, preset.displayTitle)
+                }
+            },
+            onDownloadPreset = { preset -> downloadPresetBinary(preset) },
+            onPickLocalFile = {
+                diagLogger.log("UI", "Click: Pick local binary file")
+                showLocalImportWarningDialog()
+            }
+        )
     }
 
     private fun shareLogFile() {
@@ -477,7 +589,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderRootBadge(hasRoot: Boolean) {
         if (hasRoot) {
-            binding.tvRootBadge.text = getString(R.string.root_ok)
+            binding.tvRootBadge.text = detectedRootManager?.let {
+                getString(R.string.root_ok_type, it)
+            } ?: getString(R.string.root_ok)
             binding.tvRootBadge.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
         } else {
             binding.tvRootBadge.text = getString(R.string.root_missing)
@@ -489,6 +603,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val hasRoot = RootShell.isRootAvailable()
             session.setHasRoot(hasRoot)
+            if (hasRoot) {
+                detectedRootManager = RootShell.detectRootType()
+                diagLogger.log("ROOT", "Root manager detected: ${detectedRootManager ?: "unknown"}")
+            }
             renderRootBadge(hasRoot)
             if (logInit) {
                 if (hasRoot) {
@@ -514,28 +632,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderUsbDevice(detected: DetectedDevice) {
+        currentDevice = detected
         val colorRes = when (detected.mode) {
-            DeviceMode.DFU, DeviceMode.PWNDFU, DeviceMode.PONGO -> R.color.accent_green
-            DeviceMode.RECOVERY, DeviceMode.NORMAL, DeviceMode.WTF -> R.color.accent_amber
-            DeviceMode.DISCONNECTED -> R.color.text_secondary
+            DeviceMode.DFU -> R.color.accent_amber
+            DeviceMode.PWNDFU -> R.color.accent_purple
+            DeviceMode.PONGO -> R.color.accent_purple
+            DeviceMode.RECOVERY -> R.color.accent_amber
+            DeviceMode.NORMAL, DeviceMode.WTF -> R.color.text_secondary
+            DeviceMode.DISCONNECTED -> R.color.text_muted
         }
 
         val modeTitle = localizedModeTitle(detected.mode)
+        val chip = chipDisplayName(detected)
         binding.tvUsbStatus.text = when (detected.mode) {
-            DeviceMode.DFU -> getString(R.string.usb_dfu_ready, detected.hexPid)
-            DeviceMode.PWNDFU -> getString(R.string.usb_pwndfu_ready, detected.hexPid, detected.pwndTag ?: "PWND")
-            DeviceMode.PONGO -> getString(R.string.usb_pongo, detected.hexPid)
+            DeviceMode.DFU -> getString(R.string.usb_dfu_ready, chip, detected.hexPid)
+            DeviceMode.PWNDFU -> getString(R.string.usb_pwndfu_ready, chip, detected.hexPid, detected.pwndTag ?: "PWND")
+            DeviceMode.PONGO -> getString(R.string.usb_pongo, chip, detected.hexPid)
             DeviceMode.DISCONNECTED -> getString(R.string.usb_waiting_dfu)
-            else -> getString(R.string.usb_need_dfu, modeTitle, detected.hexPid)
+            else -> getString(R.string.usb_need_dfu, modeTitle, chip, detected.hexPid)
         }
         binding.tvUsbStatus.setTextColor(ContextCompat.getColor(this, colorRes))
 
-        val detectedIsA10A11 = detected.isA10A11Chip
-        if (detectedIsA10A11 != null && detectedIsA10A11 != isA10A11Dfu && !dfuTimer.isActive) {
-            isA10A11Dfu = detectedIsA10A11
-            binding.btnDfuChip.text = if (isA10A11Dfu) "A10–A11" else "A7–A9"
-            dfuTimer.resetHint(isA10A11Dfu)
-            diagLogger.log("USB_CHIP", "Auto-switched DFU timer to ${binding.btnDfuChip.text} (chip=${detected.chipName}, cpid=${detected.cpidHex})")
+        val detectedProfile = detected.dfuProfile
+        if (detectedProfile != null && detectedProfile != dfuProfile && !dfuTimer.isActive) {
+            dfuProfile = detectedProfile
+            updateDfuChipButton()
+            dfuTimer.resetHint(dfuProfile)
+            diagLogger.log(
+                "USB_CHIP",
+                "Auto-switched DFU timer to ${dfuProfile.name} (chip=${detected.chipName}, cpid=${detected.cpidHex})"
+            )
         }
 
         if (detected.isAnyDfu && dfuTimer.isActive) {
@@ -544,6 +670,68 @@ class MainActivity : AppCompatActivity() {
             binding.tvDfuHint.text = getString(R.string.dfu_detected_hint)
             binding.tvDfuHint.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
             appendLogRes(R.string.log_dfu_entered, LogType.SUCCESS, detected.hexPid)
+        }
+
+        if (!detected.isConnected) {
+            lastChipPopupCpid = null
+            lastIncompatibleWarnKey = null
+        } else if (detected.mode == DeviceMode.DFU) {
+            val cpid = detected.cpidHex?.uppercase()
+            if (cpid != null && detected.chipName != null && cpid != lastChipPopupCpid) {
+                lastChipPopupCpid = cpid
+                if (session.state.value is SessionState.Idle &&
+                    !session.isRunnerActive &&
+                    !dfuTimer.isActive &&
+                    !isDownloadingBinary
+                ) {
+                    showChipDetectedDialog(detected)
+                }
+            }
+        }
+
+        maybeWarnIncompatibleBinary(detected)
+        updateStartButtonIfIdle()
+    }
+
+    private fun showChipDetectedDialog(detected: DetectedDevice) {
+        val shown = ChipDetectedDialog.show(
+            context = this,
+            detected = detected,
+            binaryManager = binaryManager,
+            onSelectPreset = { preset ->
+                if (binaryManager.selectPreset(preset)) {
+                    refreshBinaryStatus()
+                    appendLogRes(R.string.log_switched_preset, LogType.SUCCESS, preset.displayTitle)
+                }
+            },
+            onDownloadPreset = { preset -> downloadPresetBinary(preset) }
+        )
+        diagLogger.log(
+            "USB_CHIP",
+            if (shown) {
+                "Popup shown: chip=${detected.chipName} cpid=${detected.cpidHex} supported=${ChipCompatibility.supportedPresetNames(detected.cpidHex).joinToString(",")}"
+            } else {
+                "Auto-selected single compatible binary for chip=${detected.chipName} cpid=${detected.cpidHex}"
+            }
+        )
+    }
+
+    private fun maybeWarnIncompatibleBinary(detected: DetectedDevice) {
+        if (!detected.isConnected) return
+        val supported = ChipCompatibility.isSupported(currentToolType, detected.cpidHex)
+        if (supported == false) {
+            val key = "${currentToolType.name}:${detected.cpidHex}"
+            if (key != lastIncompatibleWarnKey) {
+                lastIncompatibleWarnKey = key
+                appendLogRes(
+                    R.string.log_bin_incompatible,
+                    LogType.WARN,
+                    currentToolType.displayName,
+                    chipDisplayName(detected)
+                )
+            }
+        } else if (supported == true) {
+            lastIncompatibleWarnKey = null
         }
     }
 
@@ -591,17 +779,6 @@ class MainActivity : AppCompatActivity() {
         currentToolType = status.toolType
         diagLogger.log("BIN", "source=${status.source} tool=${status.toolType} size=${status.sizeBytes}")
 
-        when (status.source) {
-            BinaryManager.BinarySource.CUSTOM -> {
-                binding.tvBinaryStatus.text = getString(R.string.bin_loaded, status.toolType.displayName)
-                binding.tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
-            }
-            BinaryManager.BinarySource.NONE -> {
-                binding.tvBinaryStatus.text = getString(R.string.bin_missing)
-                binding.tvBinaryStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_red))
-            }
-        }
-
         val isGaster = status.isReady && status.toolType == ToolType.GASTER
         val isLegacyPwn = status.isReady && ToolOutputParser.isLegacyHomeButtonPwnTool(status.toolType)
         binding.layoutCommonJbFlags.visibility = if (isGaster || isLegacyPwn) View.GONE else View.VISIBLE
@@ -611,13 +788,10 @@ class MainActivity : AppCompatActivity() {
             View.GONE
         }
         binding.layoutGasterFlags.visibility = if (isGaster) View.VISIBLE else View.GONE
-        if (isLegacyPwn && isA10A11Dfu && !dfuTimer.isActive) {
-            isA10A11Dfu = false
-            binding.btnDfuChip.text = "A7–A9"
-            dfuTimer.resetHint(false)
-        }
 
         updateCommandPreview()
+        maybeWarnIncompatibleBinary(currentDevice)
+        updateStartButtonIfIdle()
     }
 
     private fun currentRunConfig(): ToolRunner.RunConfig = ToolRunner.RunConfig(
@@ -633,8 +807,45 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun updateCommandPreview() {
+        val status = binaryManager.getStatus()
         val args = ToolRunner.buildArgs(currentRunConfig())
-        binding.tvCommandPreview.text = "CMD: ${currentToolType.displayName} ${args.joinToString(" ")}"
+        val sb = SpannableStringBuilder()
+        if (status.source == BinaryManager.BinarySource.CUSTOM) {
+            val compat = ChipCompatibility.isSupported(status.toolType, currentDevice.cpidHex)
+            val start = sb.length
+            if (args.isNotEmpty()) {
+                sb.append(
+                    getString(
+                        R.string.cmd_preview_inline,
+                        status.toolType.displayName,
+                        args.joinToString(" ")
+                    )
+                )
+            } else {
+                sb.append(getString(R.string.bin_loaded, status.toolType.displayName))
+            }
+            sb.setSpan(
+                ForegroundColorSpan(
+                    ContextCompat.getColor(
+                        this,
+                        if (compat == false) R.color.accent_amber else R.color.accent_green
+                    )
+                ),
+                start,
+                sb.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        } else {
+            val start = sb.length
+            sb.append(getString(R.string.bin_missing))
+            sb.setSpan(
+                ForegroundColorSpan(ContextCompat.getColor(this, R.color.accent_red)),
+                start,
+                sb.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        binding.tvBinaryStatus.text = sb
     }
 
     private fun downloadPresetBinary(preset: PresetBinary) {
@@ -713,27 +924,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLocalImportWarningDialog() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dlg_local_import_title)
-            .setMessage(R.string.dlg_local_import_message)
-            .setNegativeButton(R.string.btn_cancel, null)
-            .setPositiveButton(R.string.btn_continue) { _, _ ->
+        AppDialog.show(
+            context = this,
+            title = getString(R.string.dlg_local_import_title),
+            message = getString(R.string.dlg_local_import_message),
+            positiveText = getString(R.string.btn_continue),
+            onPositive = {
                 diagLogger.log("UI", "Confirmed local binary import risk warning")
                 pickBinaryLauncher.launch(arrayOf("*/*"))
-            }
-            .show()
+            },
+            negativeText = getString(R.string.btn_cancel)
+        )
     }
 
     private fun showA7MediaTekWarningDialog(config: ToolRunner.RunConfig) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dlg_a7_mtk_title)
-            .setMessage(R.string.dlg_a7_mtk_message)
-            .setPositiveButton(R.string.btn_ok, null)
-            .setNeutralButton(R.string.btn_try_anyway) { _, _ ->
+        AppDialog.show(
+            context = this,
+            title = getString(R.string.dlg_a7_mtk_title),
+            message = getString(R.string.dlg_a7_mtk_message),
+            positiveText = getString(R.string.btn_ok),
+            neutralText = getString(R.string.btn_try_anyway),
+            onNeutral = {
                 appendLogRaw("[APP] WARN: A7 on MTK, user override", LogType.WARN)
                 session.start(config, autoRestartAttempt = 0, ignoreA7MtkWarning = true)
             }
-            .show()
+        )
     }
 
     private fun appendLogRes(@StringRes resId: Int, type: LogType, vararg args: Any, writeToFile: Boolean = true) {
@@ -745,8 +960,13 @@ class MainActivity : AppCompatActivity() {
         appendEntryToView(entry, trimmed)
     }
 
-    private fun appendLogRaw(message: String, type: LogType, writeToFile: Boolean = true) {
-        val (entry, trimmed) = LogStore.addRaw(message, type)
+    private fun appendLogRaw(
+        message: String,
+        type: LogType,
+        writeToFile: Boolean = true,
+        source: LogSource? = null
+    ) {
+        val (entry, trimmed) = LogStore.addRaw(message, type, source)
         if (writeToFile) {
             diagLogger.log("UI_LOG", message)
         }
@@ -781,5 +1001,80 @@ class MainActivity : AppCompatActivity() {
     private fun renderLogsToView() {
         binding.tvLogs.text = LogStore.render(this)
         scrollLogsToBottom()
+    }
+
+    private fun loadLogViewPrefs() {
+        val p = getSharedPreferences(LOG_VIEW_PREFS, Context.MODE_PRIVATE)
+        logFontSp = p.getFloat(KEY_LOG_FONT_SP, DEFAULT_LOG_FONT_SP).coerceIn(9f, 18f)
+    }
+
+    private fun saveLogViewPrefs() {
+        getSharedPreferences(LOG_VIEW_PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat(KEY_LOG_FONT_SP, logFontSp)
+            .apply()
+    }
+
+    private fun applyLogDisplayOptions() {
+        if (!::binding.isInitialized) return
+        binding.tvLogs.setTextSize(TypedValue.COMPLEX_UNIT_SP, logFontSp)
+    }
+
+    private fun installCrashHandler() {
+        if (crashHandlerInstalled) return
+        crashHandlerInstalled = true
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                CrashRecovery.markCrashPendingSync(applicationContext)
+                if (::diagLogger.isInitialized) {
+                    diagLogger.logBlock(
+                        "CRASH",
+                        "Uncaught exception in ${thread.name}",
+                        Log.getStackTraceString(throwable)
+                    )
+                    diagLogger.flush()
+                }
+            } catch (_: Exception) {
+            }
+            previous?.uncaughtException(thread, throwable)
+        }
+    }
+
+    private fun showCrashDialog(logFile: File) {
+        AppDialog.show(
+            context = this,
+            title = getString(R.string.dlg_crash_title),
+            message = getString(R.string.dlg_crash_message, logFile.name),
+            positiveText = getString(R.string.dlg_crash_btn_save),
+            onPositive = { saveCrashLog(logFile) },
+            neutralText = getString(R.string.dlg_crash_btn_issue),
+            onNeutral = {
+                if (saveCrashLog(logFile) != null) {
+                    openIssuesPage()
+                }
+            },
+            negativeText = getString(R.string.btn_cancel)
+        )
+        diagLogger.log("CRASH", "Crash recovery dialog shown for ${logFile.name}")
+    }
+
+    private fun saveCrashLog(logFile: File): String? {
+        val saved = CrashRecovery.saveToUserStorage(this, logFile)
+        val msg = if (saved != null) {
+            getString(R.string.dlg_crash_saved, saved)
+        } else {
+            getString(R.string.dlg_crash_save_failed)
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        diagLogger.log("CRASH", "Save crash log result: ${saved ?: "failed"}")
+        return saved
+    }
+
+    private fun openIssuesPage() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OnboardingActivity.GITHUB_ISSUES_URL)))
+        } catch (_: Exception) {
+            Toast.makeText(this, OnboardingActivity.GITHUB_ISSUES_URL, Toast.LENGTH_LONG).show()
+        }
     }
 }
