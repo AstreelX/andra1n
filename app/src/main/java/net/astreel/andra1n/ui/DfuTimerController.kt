@@ -14,7 +14,7 @@ import net.astreel.andra1n.core.LogStore.LogType
  * Контроллер пошагового таймера DFU:
  *  - UP_TO_A9: Home + Power -> Home
  *  - A10: VolDown + Power -> VolDown
- *  - A11_PLUS: VolUp, VolDown (кратко) -> VolDown + Power -> VolDown
+ *  - A11: VolUp, VolDown -> Power -> Power+VolDown -> VolDown
  */
 class DfuTimerController(
     private val context: Context,
@@ -48,9 +48,9 @@ class DfuTimerController(
         val holdSingle = if (profile == DfuChipProfile.UP_TO_A9) "HOME" else "VOL DOWN"
         val step1Seconds = if (fromNormalMode) 10 else 8
         val chipLabel = when (profile) {
-            DfuChipProfile.UP_TO_A9 -> "up to A9"
-            DfuChipProfile.A10 -> "A10"
-            DfuChipProfile.A11 -> "A11"
+            DfuChipProfile.UP_TO_A9 -> context.getString(R.string.dfu_chip_up_to_a9)
+            DfuChipProfile.A10 -> context.getString(R.string.dfu_chip_a10)
+            DfuChipProfile.A11 -> context.getString(R.string.dfu_chip_a11_plus)
         }
 
         onButtonTextUpdate(context.getString(R.string.btn_cancel))
@@ -66,6 +66,35 @@ class DfuTimerController(
                 onHintUpdate(context.getString(R.string.dfu_a11_prep_vol_down), R.color.text_primary)
                 log(R.string.log_dfu_a11_vol_down, LogType.INFO)
                 delay(1200)
+
+                // A11 (iPhone 8/X): без паузы. Сначала только Power до чёрного экрана (~10с),
+                // затем Power + VolDown вместе (~5с), затем Power отпустить, держать VolDown (~10с).
+                log(R.string.log_dfu_a11_step1_start, LogType.WARN, 10)
+                for (sec in 10 downTo 1) {
+                    onHintUpdate(context.getString(R.string.dfu_a11_step1_hint, sec), R.color.accent_amber)
+                    log(R.string.log_dfu_a11_step1_tick, LogType.WARN, sec)
+                    delay(1000)
+                }
+
+                log(R.string.log_dfu_a11_step2_start, LogType.INFO, 5)
+                for (sec in 5 downTo 1) {
+                    onHintUpdate(context.getString(R.string.dfu_a11_step2_hint, sec), R.color.accent_amber)
+                    log(R.string.log_dfu_a11_step2_tick, LogType.INFO, sec)
+                    delay(1000)
+                }
+
+                log(R.string.log_dfu_a11_step3_start, LogType.INFO, 10)
+                for (sec in 10 downTo 1) {
+                    onHintUpdate(context.getString(R.string.dfu_a11_step3_hint, sec), R.color.accent_blue)
+                    log(R.string.log_dfu_a11_step3_tick, LogType.INFO, sec)
+                    delay(1000)
+                }
+
+                onHintUpdate(context.getString(R.string.dfu_done_hint, "VOL DOWN"), R.color.accent_green)
+                log(R.string.log_dfu_finish, LogType.SUCCESS, "VOL DOWN")
+                onButtonTextUpdate(context.getString(R.string.btn_timer))
+                onCompleted()
+                return@launch
             }
 
             log(R.string.log_dfu_prep_start, LogType.INFO, holdBoth)

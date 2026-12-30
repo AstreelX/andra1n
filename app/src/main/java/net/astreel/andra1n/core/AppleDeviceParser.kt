@@ -12,10 +12,10 @@ enum class DeviceMode(val title: String) {
     WTF("WTF Mode")
 }
 
-enum class DfuChipProfile(val label: String) {
-    UP_TO_A9("до A9"),
-    A10("A10"),
-    A11("A11")
+enum class DfuChipProfile {
+    UP_TO_A9,
+    A10,
+    A11
 }
 
 data class DetectedDevice(
