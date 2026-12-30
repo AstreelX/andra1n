@@ -101,6 +101,8 @@ class MainActivity : AppCompatActivity() {
     private var logFontSp = DEFAULT_LOG_FONT_SP
     private var detectedRootManager: String? = null
     private var chipDialog: Dialog? = null
+    private var crashDialog: Dialog? = null
+    private var skipCrashClearOnDismiss = false
 
     @Volatile
     private var isDownloadingBinary = false
@@ -141,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pendingCrashLog = CrashRecovery.consumePendingCrash(this)
+            ?: CrashRecovery.getPendingCrashFile(this)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -251,16 +254,6 @@ class MainActivity : AppCompatActivity() {
         outState.putString(STATE_DFU_PROFILE, dfuProfile.name)
     }
 
-    override fun onResume() {
-        super.onResume()
-        CrashRecovery.markForeground(this)
-    }
-
-    override fun onPause() {
-        CrashRecovery.markBackground(this)
-        super.onPause()
-    }
-
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
         updateCommandPreview()
@@ -288,6 +281,12 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         chipDialog?.dismiss()
         chipDialog = null
+        if (crashDialog != null) {
+            skipCrashClearOnDismiss = isChangingConfigurations
+            crashDialog?.dismiss()
+            skipCrashClearOnDismiss = false
+            crashDialog = null
+        }
         super.onDestroy()
         if (::dfuTimer.isInitialized) {
             dfuTimer.cancelSilent()
@@ -1032,18 +1031,18 @@ class MainActivity : AppCompatActivity() {
     private fun installCrashHandler() {
         if (crashHandlerInstalled) return
         crashHandlerInstalled = true
+        val appContext = applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
-                CrashRecovery.markCrashPendingSync(applicationContext)
-                if (::diagLogger.isInitialized) {
-                    diagLogger.logBlock(
-                        "CRASH",
-                        "Uncaught exception in ${thread.name}",
-                        Log.getStackTraceString(throwable)
-                    )
-                    diagLogger.flush()
-                }
+                CrashRecovery.markCrashPendingSync(appContext)
+                val logger = LogStore.ensureLogger(appContext)
+                logger.logBlock(
+                    "CRASH",
+                    "Uncaught exception in ${thread.name}",
+                    Log.getStackTraceString(throwable)
+                )
+                logger.flush()
             } catch (_: Exception) {
             }
             previous?.uncaughtException(thread, throwable)
@@ -1051,7 +1050,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCrashDialog(logFile: File) {
-        AppDialog.show(
+        crashDialog?.dismiss()
+        val dialog = AppDialog.show(
             context = this,
             title = getString(R.string.dlg_crash_title),
             message = getString(R.string.dlg_crash_message, logFile.name),
@@ -1065,6 +1065,13 @@ class MainActivity : AppCompatActivity() {
             },
             negativeText = getString(R.string.btn_cancel)
         )
+        dialog.setOnDismissListener {
+            if (!skipCrashClearOnDismiss) {
+                CrashRecovery.clearPendingFile(applicationContext)
+            }
+            if (crashDialog === dialog) crashDialog = null
+        }
+        crashDialog = dialog
         diagLogger.log("CRASH", "Crash recovery dialog shown for ${logFile.name}")
     }
 
