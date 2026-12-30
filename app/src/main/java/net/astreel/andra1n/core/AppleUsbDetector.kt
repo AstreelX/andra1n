@@ -447,6 +447,14 @@ object AppleUsbDetector {
      */
     suspend fun startUsbBinder(): Boolean = withContext(Dispatchers.IO) {
         val script = """
+p=${'$'}(cat /data/local/tmp/andra1n_ipx_binder.pid 2>/dev/null)
+if [ -n "${'$'}p" ] && [ -d "/proc/${'$'}p" ]; then
+  cl=${'$'}(tr '\0' ' ' < "/proc/${'$'}p/cmdline" 2>/dev/null)
+  case "${'$'}cl" in
+    *ANDRA1N_IPX_BINDER*|*andra1n_ipx_binder*|*sh*) kill "${'$'}p" 2>/dev/null; sleep 0.1 2>/dev/null || true ;;
+  esac
+fi
+rm -f /data/local/tmp/andra1n_ipx_binder.pid
 mkdir -p /dev/bus/usb
 for n in /dev/bus/usb/*/*; do
   [ -e "${'$'}n" ] || continue
@@ -456,27 +464,32 @@ for n in /dev/bus/usb/*/*; do
     db=${'$'}(cat "${'$'}d/busnum" 2>/dev/null)
     dv=${'$'}(cat "${'$'}d/devnum" 2>/dev/null)
     [ -n "${'$'}db" ] || continue
-    p=/dev/bus/usb/${'$'}(printf '%03d' "${'$'}db")/${'$'}(printf '%03d' "${'$'}dv")
-    [ "${'$'}p" = "${'$'}n" ] && active=1 && break
+    pth=/dev/bus/usb/${'$'}(printf '%03d' "${'$'}db")/${'$'}(printf '%03d' "${'$'}dv")
+    [ "${'$'}pth" = "${'$'}n" ] && active=1 && break
   done
   [ "${'$'}active" = "0" ] && rm -f "${'$'}n" 2>/dev/null
 done
-( while :; do
-    for d in /sys/bus/usb/devices/*/; do
-      case "${'$'}d" in *:*) continue ;; esac
-      [ -f "${'$'}d/idVendor" ] || continue
-      [ "${'$'}(cat "${'$'}d/idVendor" 2>/dev/null)" = "05ac" ] || continue
-      if [ -f "${'$'}d/authorized" ] && [ "${'$'}(cat "${'$'}d/authorized" 2>/dev/null)" = "0" ]; then
-        echo 1 > "${'$'}d/authorized" 2>/dev/null
-      fi
-      b=${'$'}(cat "${'$'}d/busnum" 2>/dev/null)
-      v=${'$'}(cat "${'$'}d/devnum" 2>/dev/null)
-      [ -n "${'$'}b" ] && [ -n "${'$'}v" ] || continue
-      n=/dev/bus/usb/${'$'}(printf '%03d' "${'$'}b")/${'$'}(printf '%03d' "${'$'}v")
-      [ -e "${'$'}n" ] && chmod 666 "${'$'}n" 2>/dev/null
-    done
-    sleep 0.05
-  done ) >/dev/null 2>&1 &
+sh -c '
+end=${'$'}(( ${'$'}(date +%s 2>/dev/null || echo 0) + 1800 ))
+while :; do
+  for d in /sys/bus/usb/devices/*/; do
+    case "${'$'}d" in *:*) continue ;; esac
+    [ -f "${'$'}d/idVendor" ] || continue
+    [ "${'$'}(cat "${'$'}d/idVendor" 2>/dev/null)" = "05ac" ] || continue
+    if [ -f "${'$'}d/authorized" ] && [ "${'$'}(cat "${'$'}d/authorized" 2>/dev/null)" = "0" ]; then
+      echo 1 > "${'$'}d/authorized" 2>/dev/null
+    fi
+    b=${'$'}(cat "${'$'}d/busnum" 2>/dev/null)
+    v=${'$'}(cat "${'$'}d/devnum" 2>/dev/null)
+    [ -n "${'$'}b" ] && [ -n "${'$'}v" ] || continue
+    n=/dev/bus/usb/${'$'}(printf '%03d' "${'$'}b")/${'$'}(printf '%03d' "${'$'}v")
+    [ -e "${'$'}n" ] && chmod 666 "${'$'}n" 2>/dev/null
+  done
+  now=${'$'}(date +%s 2>/dev/null || echo 0)
+  if [ "${'$'}now" -gt 0 ] && [ "${'$'}end" -gt 0 ] && [ "${'$'}now" -ge "${'$'}end" ]; then break; fi
+  sleep 0.05 2>/dev/null || sleep 1
+done
+' ANDRA1N_IPX_BINDER </dev/null >/dev/null 2>&1 &
 echo ${'$'}! > /data/local/tmp/andra1n_ipx_binder.pid
 echo "IPX_BINDER_STARTED:${'$'}(cat /data/local/tmp/andra1n_ipx_binder.pid 2>/dev/null)"
 """.trimIndent()
