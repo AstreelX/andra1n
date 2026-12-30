@@ -73,8 +73,6 @@
 
     <!-- Главные кнопки -->
     <string name="btn_start_jailbreak">ЗАПУСТИТЬ</string>
-    <string name="btn_start_pwn">ЗАПУСТИТЬ</string>
-    <string name="btn_compat_blocked">ЗАПУСТИТЬ</string>
     <string name="btn_waiting_dfu">ОЖИДАНИЕ DFU...</string>
     <string name="btn_running">ВЫПОЛНЯЕТСЯ...</string>
     <string name="btn_stop">СТОП</string>
@@ -228,9 +226,7 @@
 
     <!-- Определение чипа и совместимость -->
     <string name="dlg_chip_detected_title">Обнаружен чип %1$s</string>
-    <string name="dlg_chip_detected_message">Чип %1$s. Поддерживаемые инструменты: %2$s.</string>
     <string name="dlg_chip_detected_no_tools">Чип %1$s. Среди встроенных пресетов подходящих инструментов нет.</string>
-    <string name="dlg_chip_btn_pick">Выбрать бинарник</string>
     <string name="log_bin_incompatible">[WARN] %1$s не поддерживает %2$s — выберите подходящий бинарник.</string>
 
     <!-- Восстановление после краша -->
@@ -241,6 +237,5 @@
     <string name="dlg_crash_saved">Лог сохранён: %1$s</string>
     <string name="dlg_crash_save_failed">Не удалось сохранить лог</string>
     <string name="chip_dialog_subtitle_supported">Поддерживаемые инструменты:</string>
-    <string name="chip_dialog_btn_more">Другой бинарник…</string>
     <string name="chip_dialog_btn_close">Закрыть</string>
 </resources>

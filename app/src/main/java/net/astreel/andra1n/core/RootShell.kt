@@ -236,6 +236,12 @@ object RootShell {
      */
     suspend fun detectRootType(): String? = withContext(Dispatchers.IO) {
         val script = """
+            v=${'$'}(su -v 2>/dev/null)
+            case "${'$'}v" in
+              *Magisk*|*MAGISK*) echo "MAGISK"; exit 0 ;;
+              *KernelSU*|*KSU*) echo "KSU"; exit 0 ;;
+              *APatch*|*APATCH*) echo "AP"; exit 0 ;;
+            esac
             if [ -d /data/adb/ksu ] || [ -f /data/adb/ksu/bin/ksud ] || command -v ksud >/dev/null 2>&1; then
               echo "KSU"
             elif [ -d /data/adb/ap ] || [ -f /data/adb/ap/bin/apd ] || command -v apd >/dev/null 2>&1; then

@@ -73,8 +73,6 @@
 
     <!-- Main buttons -->
     <string name="btn_start_jailbreak">START</string>
-    <string name="btn_start_pwn">START</string>
-    <string name="btn_compat_blocked">START</string>
     <string name="btn_waiting_dfu">WAITING FOR DFU...</string>
     <string name="btn_running">RUNNING...</string>
     <string name="btn_stop">STOP</string>
@@ -228,9 +226,7 @@
 
     <!-- Chip detection & compatibility -->
     <string name="dlg_chip_detected_title">Chip detected: %1$s</string>
-    <string name="dlg_chip_detected_message">Chip %1$s. Supported tools: %2$s.</string>
     <string name="dlg_chip_detected_no_tools">Chip %1$s. No compatible tools among built-in presets.</string>
-    <string name="dlg_chip_btn_pick">Select binary</string>
     <string name="log_bin_incompatible">[WARN] %1$s does not support %2$s - choose a compatible binary.</string>
 
     <!-- Crash recovery -->
@@ -241,6 +237,5 @@
     <string name="dlg_crash_saved">Log saved: %1$s</string>
     <string name="dlg_crash_save_failed">Failed to save log</string>
     <string name="chip_dialog_subtitle_supported">Supported tools:</string>
-    <string name="chip_dialog_btn_more">Other binary…</string>
     <string name="chip_dialog_btn_close">Close</string>
 </resources>
