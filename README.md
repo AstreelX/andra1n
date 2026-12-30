@@ -62,7 +62,7 @@ A minimalistic Android app for running `arm64` bootrom exploit and jailbreak uti
 `UQDrZIUJLivinFaG3YNGkvWtDersVGXHj-AecyiBEis4jL2I`
 
 > [!NOTE]
-> Donations go to the `andra1n` developers, not to the upstream exploit tools (which are downloaded or imported separately). Sponsorship inquiries: **astnetx.com**.
+> Donations go to the `andra1n` developers, not to the upstream exploit tools (which are downloaded or imported separately).
 
 <details>
 <summary>📸 Screenshots</summary>
@@ -77,7 +77,7 @@ A minimalistic Android app for running `arm64` bootrom exploit and jailbreak uti
 
 ## 🛠️ Supported Tools
 
-`andra1n` includes a built-in binary manager (**Select ARM64**) with one-tap downloads for supported presets (long-press a preset to re-download) as well as local file import (`.elf` or `.zip`).
+`andra1n` includes a built-in binary manager (**Select**) with one-tap downloads for supported presets (long-press a preset to re-download) as well as local file import (`.elf` or `.zip`).
 
 | Tool | Purpose | Target Chips (CPID) / OS | Built-in Preset | Version | Flags / Modes |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -98,11 +98,11 @@ A minimalistic Android app for running `arm64` bootrom exploit and jailbreak uti
 
 - **Built-in binary downloader & validator:** One-tap preset downloads and local `.elf` / `.zip` import, with `ELF64` (`aarch64`) validation and rejection of unsupported `.AppImage` and wrong-ABI files. Every preset is a **pinned** build, verified against a SHA-256 list shipped with the app.
 - **Why pinned builds:** Android Bionic and static `musl` binaries work. Desktop Linux `glibc` builds do not run on Android at all (the kernel returns `ENOENT` because `/lib/ld-linux-aarch64.so.1` does not exist), so the validator inspects `PT_INTERP` and rejects them on import, and presets are pinned to verified builds.
-- **Smart Apple USB detection (`UsbManager` + `sysfs`):** Detects **Normal**, **Recovery**, **DFU**, **pwnDFU** (`PWND:[...]`), **PongoOS** (`0x4141` / `0x1338`), and **WTF** (`0x1222`) modes, reads `CPID` to identify the Apple chip, and auto-selects the matching DFU button profile (**A7–A9** vs **A10–A11**).
-- **Android USB workarounds (tool error `-76` & autosuspend):** Pre-creates `/dev/bus/usb/BBB/DDD` character device nodes itself (`mknod c 189 <minor>`, where `minor = (bus - 1) × 128 + (dev - 1)`) before launch and during USB reconnects so tools do not fail racing Android `ueventd`, disables USB autosuspend before execution, and cleans up unused nodes afterward.
+- **Smart Apple USB detection & chip-aware selection (`UsbManager` + `sysfs`):** Detects **Normal**, **Recovery**, **DFU**, **pwnDFU** (`PWND:[...]`), **PongoOS** (`0x4141` / `0x1338`), and **WTF** (`0x1222`) modes, reads `CPID` to identify the Apple chip, auto-selects or prompts for compatible tools while disabling incompatible presets, and picks the matching DFU button profile (**up to A9**, **A10**, or **A11**).
+- **Android USB workarounds (tool error `-76` & autosuspend):** Pre-creates `/dev/bus/usb/BBB/DDD` character device nodes itself (`mknod c 189 <minor>`, where `minor = (bus - 1) × 128 + (dev - 1)`) before launch and during USB reconnects so tools do not fail racing Android `ueventd`, runs a USB binder helper for `a6barking`, disables USB autosuspend before execution, and cleans up unused nodes afterward.
 - **Built-in DFU timer & auto-launch:** Step-by-step DFU helper with automatic launch when DFU is detected. For `gaster`, `a6barking`, and `primepwn`, waits for DFU if not yet connected and skips execution if the device is already in `pwnDFU`.
 - **Automatic recovery & watchdogs:** Prepares `/tmp` and `TMPDIR=/data/local/tmp` for `palera1n`, handles PongoOS `libusb` disconnects/stalls, auto-exits Recovery (`palera1n -n`) if the device lands in Recovery after a rootful `palera1n` attempt, verifies post-`PATCH` `pwnDFU` state, and auto-retries `gaster` on stalls. Auto-stops on boot completion and performs a soft USB reset (`authorized 0 -> 1`) on forced stop in DFU.
-- **Diagnostic logs:** Saves full session logs to `Download/andra1n/andra1n_YYYYMMDD_HHmmss.txt` (Android 10+) or `Android/data/net.astreel.andra1n/files/logs/` (older). Copy with **Copy**, clear the console with **Clear**, or share the log file by long-pressing the `andra1n` title. The log already contains host SoC, kernel version, ROM, app version, CPID and the flags used.
+- **Diagnostic logs & crash recovery:** Colorized terminal with ANSI support and font size controls (`-` / `+`). Saves full session logs to `Download/andra1n/andra1n_YYYYMMDD_HHmmss.txt` (Android 10+) or `Android/data/net.astreel.andra1n/files/logs/` (older), and recovers the session log on next launch after an unexpected crash. Copy or clear logs via the toolbar icons, or share the log file (with an appended system USB dump) by long-pressing the `andra1n` title. The log already contains host SoC, kernel version, ROM, app version, CPID and the flags used.
 - **Bilingual UI & onboarding:** Built-in English / Russian switcher (`EN` / `RU`) and a first-launch onboarding flow covering language selection, risk disclaimer, and compatibility guidelines.
 - **No telemetry.** The app talks to the network only to fetch presets and check GitHub Releases for app updates.
 
@@ -130,13 +130,13 @@ A minimalistic Android app for running `arm64` bootrom exploit and jailbreak uti
 ## 🚀 How to Use
 
 1. **Install the app:** Download the APK from [GitHub Releases](https://github.com/AstreelX/andra1n/releases) and install it on your rooted Android device.
-2. **Complete onboarding & grant root:** Select your language, review the warning, and allow superuser permissions when prompted (`ROOT: OK` badge in the top bar).
-3. **Select or download a binary:** Tap **Select ARM64**, then tap a built-in preset (`checkra1n`, `palera1n`, `gaster`, `a6barking`, `primepwn`) to download and activate it, or choose a local `arm64` ELF / ZIP file. Long-press a preset to force a re-download.
+2. **Complete onboarding & grant root:** Select your language, review the warning, and allow superuser permissions when prompted (`ROOT: Magisk` / `KernelSU` / `APatch` / `ROOT: OK` badge in the top bar).
+3. **Select or download a binary:** Tap **Select**, then tap a built-in preset (`checkra1n`, `palera1n`, `gaster`, `a6barking`, `primepwn`) to download and activate it, or choose a local `arm64` ELF / ZIP file. Long-press a preset to force a re-download.
 4. **Configure flags (optional):** Choose any desired options for the active tool — see the **Flags / Modes** column in **Supported Tools** above. On A10/A11 disable the passcode first. On 16 GB devices use `-B` instead of `-c`.
 5. **Connect your Apple device:** Connect it to your Android device via a **USB OTG adapter**.
 6. **Start:**
-   - If your device is already in **DFU Mode** (or **PongoOS** for `checkra1n`/`palera1n`), tap **START JAILBREAK**.
-   - If your device is in **Normal** or **Recovery Mode**, verify the DFU chip profile (**A7–A9** or **A10–A11**, auto-detected when `CPID` is available), tap **START JAILBREAK**, and follow the on-screen DFU countdown. The tool will launch automatically as soon as DFU Mode is detected.
+   - If your device is already in **DFU Mode** (or **PongoOS** for `checkra1n`/`palera1n`), tap **START**.
+   - If your device is in **Normal** or **Recovery Mode**, verify the DFU chip profile (**up to A9**, **A10**, or **A11**, auto-detected when `CPID` is available), tap **START**, and follow the on-screen DFU countdown. The tool will launch automatically as soon as DFU Mode is detected.
 7. **Wait for completion:** Wait until the device enters `pwnDFU` or finishes booting. Keep the app in the foreground and the screen on. If something goes wrong, grab the diagnostic log via **Copy** or by **long-pressing the `andra1n` title**.
 8. **Second device:** `checkra1n` only handles one device per launch (upstream known issue) — restart the run, don't retry in the same session.
 
