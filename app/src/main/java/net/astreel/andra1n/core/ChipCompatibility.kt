@@ -14,6 +14,12 @@ object ChipCompatibility {
     private val A6_CPIDS = setOf("8950", "8955")
     private val A5_CPIDS = setOf("8940", "8942", "8945")
     private val A7_CPIDS = setOf("8960", "8965")
+    private val CHECKM8_IOS_CPIDS = setOf(
+        "8960", "8965",
+        "7000", "7001",
+        "8000", "8001", "8003",
+        "8010", "8011", "8015"
+    )
 
     fun normalize(cpidHex: String?): String? {
         val raw = cpidHex?.trim()?.removePrefix("0x")?.removePrefix("0X") ?: return null
@@ -21,13 +27,7 @@ object ChipCompatibility {
         return raw.uppercase(Locale.US)
     }
 
-    private fun cpidValue(cpidHex: String): Int? = cpidHex.toIntOrNull(16)
-
-    fun isCheckm8Chip(cpidHex: String): Boolean {
-        if (cpidHex in A7_CPIDS) return true
-        val v = cpidValue(cpidHex) ?: return false
-        return v in 0x7000..0x7002 || v in 0x8000..0x8004 || v in 0x8010..0x8015
-    }
+    fun isCheckm8Chip(cpidHex: String): Boolean = cpidHex in CHECKM8_IOS_CPIDS
 
     /**
      * null — чип неизвестен (ограничения не применяем).

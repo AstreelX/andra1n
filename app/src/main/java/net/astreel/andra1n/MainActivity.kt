@@ -697,6 +697,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         maybeWarnIncompatibleBinary(detected)
+        updateCommandPreview()
         updateStartButtonIfIdle()
     }
 
