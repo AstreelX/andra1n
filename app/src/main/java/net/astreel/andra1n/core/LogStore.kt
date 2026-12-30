@@ -141,15 +141,28 @@ object LogStore {
             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
         )
 
+        val typeColor = when (entry.type) {
+            LogType.ERROR -> R.color.accent_red
+            LogType.WARN -> R.color.accent_amber
+            LogType.SUCCESS -> R.color.accent_green
+            else -> null
+        }
+
         if (entry is Entry.Raw && entry.source == LogSource.TOOL) {
-            // Вывод бинарника: цвета из ANSI, если их нет — белый.
+            // Вывод бинарника: цвета из ANSI. Если ANSI нет — белый,
+            // но классифицированные WARN/ERROR/SUCCESS подсвечиваем по типу.
             val segments = Ansi.parse(entry.text)
             if (segments.isEmpty()) {
                 sb.append("\n")
                 return
             }
+            val fallbackColor = if (typeColor != null) {
+                ContextCompat.getColor(context, typeColor)
+            } else {
+                ContextCompat.getColor(context, R.color.text_primary)
+            }
             for (segment in segments) {
-                val color = segment.color ?: ContextCompat.getColor(context, R.color.text_primary)
+                val color = segment.color ?: fallbackColor
                 appendColored(sb, segment.text, color)
             }
             sb.append("\n")
@@ -170,7 +183,7 @@ object LogStore {
         val isUsb = msg.startsWith("[USB") || (entry is Entry.Raw && entry.source == LogSource.USB)
         val baseColor = ContextCompat.getColor(
             context,
-            if (isUsb) R.color.accent_green else R.color.accent_blue
+            typeColor ?: if (isUsb) R.color.accent_green else R.color.accent_blue
         )
 
         val tag = tagRegex.find(msg)
