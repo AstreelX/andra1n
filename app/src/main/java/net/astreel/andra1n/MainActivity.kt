@@ -678,7 +678,8 @@ class MainActivity : AppCompatActivity() {
         if (!detected.isConnected) {
             lastChipPopupCpid = null
             lastIncompatibleWarnKey = null
-        } else if (detected.mode == DeviceMode.DFU) {
+        } else if (detected.isAnyDfu) {
+            // Подходящий бинарник подбираем и в DFU, и в уже готовом pwnDFU.
             val cpid = detected.cpidHex?.uppercase()
             if (cpid != null && detected.chipName != null && cpid != lastChipPopupCpid) {
                 lastChipPopupCpid = cpid
