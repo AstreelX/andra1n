@@ -32,7 +32,6 @@ open class ToolRunner {
     )
 
     companion object {
-        private val ANSI_REGEX = Regex("\\u001B\\[[;?\\d]*[ -/]*[@-~]")
         private const val PID_MARKER = "__ANDRA1N_PID__:"
 
         /** Процесс остановлен нами (Stop/автостоп/watchdog), а не завершился сам. */
@@ -77,7 +76,7 @@ open class ToolRunner {
             }
         }
 
-        fun stripAnsi(line: String): String = line.replace(ANSI_REGEX, "").replace("\r", "")
+        fun stripAnsi(line: String): String = Ansi.strip(line)
     }
 
     private val currentProcess = AtomicReference<Process?>(null)
@@ -126,7 +125,8 @@ open class ToolRunner {
                     }
                 }
             }
-            process.waitFor()
+            val exitCode = process.waitFor()
+            if (intentionallyStopped.contains(process)) EXIT_STOPPED else exitCode
         } catch (e: Exception) {
             val stoppedByUs = intentionallyStopped.contains(process)
             if (isActive && !stoppedByUs) {

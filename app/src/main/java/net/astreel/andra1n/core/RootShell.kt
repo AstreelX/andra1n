@@ -232,27 +232,30 @@ object RootShell {
     }
 
     /**
-     * Принудительно завершает любые зависшие экземпляры запущенного инструмента.
+     * Определяет тип root-менеджера (Magisk / KernelSU / APatch).
      */
     suspend fun detectRootType(): String? = withContext(Dispatchers.IO) {
         val script = """
             v=${'$'}(su -v 2>/dev/null)
             case "${'$'}v" in
-              *Magisk*|*MAGISK*) echo "MAGISK"; exit 0 ;;
-              *KernelSU*|*KSU*) echo "KSU"; exit 0 ;;
-              *APatch*|*APATCH*) echo "AP"; exit 0 ;;
+              *Magisk*|*MAGISK*) echo "MAGISK" ;;
+              *KernelSU*|*KSU*) echo "KSU" ;;
+              *APatch*|*APATCH*) echo "AP" ;;
+              *)
+                if [ -d /data/adb/ksu ] || [ -f /data/adb/ksu/bin/ksud ] || command -v ksud >/dev/null 2>&1; then
+                  echo "KSU"
+                elif [ -d /data/adb/ap ] || [ -f /data/adb/ap/bin/apd ] || command -v apd >/dev/null 2>&1; then
+                  echo "AP"
+                elif [ -d /data/adb/magisk ] || [ -f /data/adb/magisk/magisk64 ] || command -v magisk >/dev/null 2>&1; then
+                  echo "MAGISK"
+                else
+                  echo "UNKNOWN"
+                fi
+                ;;
             esac
-            if [ -d /data/adb/ksu ] || [ -f /data/adb/ksu/bin/ksud ] || command -v ksud >/dev/null 2>&1; then
-              echo "KSU"
-            elif [ -d /data/adb/ap ] || [ -f /data/adb/ap/bin/apd ] || command -v apd >/dev/null 2>&1; then
-              echo "AP"
-            elif [ -d /data/adb/magisk ] || [ -f /data/adb/magisk/magisk64 ] || command -v magisk >/dev/null 2>&1; then
-              echo "MAGISK"
-            else
-              echo "UNKNOWN"
-            fi
         """.trimIndent()
         val res = exec(script, timeoutMs = 8000L)
+        if (!res.isSuccess) return@withContext null
         val out = res.output.uppercase(Locale.US)
         when {
             out.contains("KSU") -> "KernelSU"
@@ -262,6 +265,9 @@ object RootShell {
         }
     }
 
+    /**
+     * Принудительно завершает любые зависшие экземпляры запущенного инструмента.
+     */
     suspend fun killToolProcess(pid: Int? = null) = withContext(Dispatchers.IO) {
         val parts = mutableListOf<String>()
         if (pid != null && pid > 0) {

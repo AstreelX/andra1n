@@ -29,7 +29,6 @@ class DiagnosticLogger(private val context: Context) {
     private var backupWriter: BufferedWriter? = null
     private var logUri: Uri? = null
     private var logFile: File? = null
-    private var backupFile: File? = null
 
     var displayPath: String = ""
         private set
@@ -45,11 +44,9 @@ class DiagnosticLogger(private val context: Context) {
                 val backupDir = File(context.filesDir, "logs")
                 if (!backupDir.exists()) backupDir.mkdirs()
                 val bf = CrashRecovery.currentSessionLogFile(context)
-                backupFile = bf
                 backupWriter = BufferedWriter(OutputStreamWriter(FileOutputStream(bf, false), Charsets.UTF_8))
             } catch (_: Exception) {
                 backupWriter = null
-                backupFile = null
             }
 
             // 1. Android 10+ (API 29+): пишем напрямую в Download/andra1n/ через MediaStore без разрешений

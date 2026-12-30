@@ -7,7 +7,6 @@ object Ansi {
 
     data class Segment(val text: String, val color: Int?)
 
-    private val ANSI_REGEX = Regex("\\u001B\\[[0-9;?]*[ -/]*[@-~]")
     private val CSI_REGEX = Regex("\\u001B\\[[0-9;?]*[ -/]*[@-~]")
 
     private val palette = mapOf(
@@ -29,7 +28,7 @@ object Ansi {
         97 to 0xFFFFFFFF.toInt()
     )
 
-    fun strip(input: String): String = ANSI_REGEX.replace(input, "").replace("\r", "")
+    fun strip(input: String): String = CSI_REGEX.replace(input, "").replace("\r", "")
 
     fun parse(input: String): List<Segment> {
         val result = mutableListOf<Segment>()

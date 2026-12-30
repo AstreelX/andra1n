@@ -52,6 +52,12 @@ class ToolOutputParserTest {
         assertTrue(ToolOutputParser.needsDfuBeforeLaunch(ToolType.A6BARKING))
         assertFalse(ToolOutputParser.needsDfuBeforeLaunch(ToolType.PALERA1N))
 
+        assertTrue(ToolOutputParser.needsPrecreatedUsbNodes(ToolType.PRIMEPWN))
+        assertTrue(ToolOutputParser.needsPrecreatedUsbNodes(ToolType.GASTER))
+        assertTrue(ToolOutputParser.needsPrecreatedUsbNodes(ToolType.CHECKRA1N))
+        assertTrue(ToolOutputParser.needsPrecreatedUsbNodes(ToolType.PALERA1N))
+        assertFalse(ToolOutputParser.needsPrecreatedUsbNodes(ToolType.A6BARKING))
+
         assertEquals("8960", ToolOutputParser.detectA7CpidInLine("Found CPID:8960"))
         assertNull(ToolOutputParser.detectA7CpidInLine("Found CPID:8015"))
     }

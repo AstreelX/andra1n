@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,22 +46,32 @@ object CrashRecovery {
     fun consumePendingCrash(context: Context): File? {
         val p = prefs(context)
         val wasCrash = p.getBoolean(KEY_CRASH, false)
-        p.edit().putBoolean(KEY_CRASH, false).apply()
         if (!wasCrash) return null
 
         val current = currentSessionLogFile(context)
-        if (!current.exists() || current.length() == 0L) return null
+        if (!current.exists() || current.length() == 0L) {
+            p.edit().putBoolean(KEY_CRASH, false).apply()
+            return null
+        }
 
         val dir = File(context.filesDir, "logs")
         if (!dir.exists()) dir.mkdirs()
-        cleanupOldCrashFiles(dir)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val dest = File(dir, "andra1n_crash_$stamp.txt")
         return try {
-            current.copyTo(dest, overwrite = true)
-            p.edit().putString(KEY_PENDING_FILE, dest.absolutePath).apply()
+            if (!current.renameTo(dest)) {
+                current.copyTo(dest, overwrite = true)
+            }
+            cleanupOldCrashFiles(dir, keepName = dest.name)
+            p.edit()
+                .putBoolean(KEY_CRASH, false)
+                .putString(KEY_PENDING_FILE, dest.absolutePath)
+                .apply()
             dest
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("CrashRecovery", "Failed to preserve crash log", e)
+            runCatching { if (dest.exists()) dest.delete() }
+            p.edit().putBoolean(KEY_CRASH, false).apply()
             null
         }
     }
@@ -75,12 +86,17 @@ object CrashRecovery {
         prefs(context).edit().remove(KEY_PENDING_FILE).apply()
     }
 
-    private fun cleanupOldCrashFiles(dir: File) {
+    private fun cleanupOldCrashFiles(dir: File, keepName: String? = null) {
         try {
-            val files = dir.listFiles { f -> f.isFile && f.name.startsWith("andra1n_crash_") && f.name.endsWith(".txt") }
-                ?.sortedBy { it.name } ?: return
-            if (files.size >= MAX_KEPT_CRASH_FILES) {
-                files.take(files.size - MAX_KEPT_CRASH_FILES + 1).forEach { it.delete() }
+            val files = dir.listFiles { f ->
+                f.isFile &&
+                    f.name.startsWith("andra1n_crash_") &&
+                    f.name.endsWith(".txt") &&
+                    f.name != keepName
+            }?.sortedBy { it.name } ?: return
+            val maxOther = (MAX_KEPT_CRASH_FILES - if (keepName != null) 1 else 0).coerceAtLeast(0)
+            if (files.size > maxOther) {
+                files.take(files.size - maxOther).forEach { it.delete() }
             }
         } catch (_: Exception) {
         }
@@ -119,13 +135,20 @@ object CrashRecovery {
                 }
             }
         }
+        var dest: File? = null
         return try {
             val dir = context.getExternalFilesDir("logs") ?: File(context.filesDir, "logs")
             if (!dir.exists()) dir.mkdirs()
-            val dest = File(dir, name)
-            file.copyTo(dest, overwrite = true)
-            dest.absolutePath
-        } catch (_: Exception) {
+            val target = File(dir, name)
+            if (file.canonicalFile == target.canonicalFile) {
+                return target.absolutePath
+            }
+            dest = target
+            file.copyTo(target, overwrite = true)
+            target.absolutePath
+        } catch (e: Exception) {
+            Log.e("CrashRecovery", "Failed to save crash log to fallback storage", e)
+            runCatching { dest?.takeIf { it.exists() }?.delete() }
             null
         }
     }

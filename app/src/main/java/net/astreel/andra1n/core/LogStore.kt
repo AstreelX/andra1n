@@ -156,7 +156,8 @@ object LogStore {
                 sb.append("\n")
                 return
             }
-            val fallbackColor = if (typeColor != null) {
+            val hasAnsiColor = segments.any { it.color != null }
+            val fallbackColor = if (!hasAnsiColor && typeColor != null) {
                 ContextCompat.getColor(context, typeColor)
             } else {
                 ContextCompat.getColor(context, R.color.text_primary)

@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val STATE_DFU_PROFILE = "state_dfu_profile"
+        private const val STATE_LAST_CHIP_POPUP_CPID = "state_last_chip_popup_cpid"
+        private const val STATE_LAST_INCOMPATIBLE_WARN_KEY = "state_last_incompatible_warn_key"
         private const val LOG_VIEW_PREFS = "andra1n_log_view_prefs"
         private const val KEY_LOG_FONT_SP = "log_font_sp_v2"
         private const val DEFAULT_LOG_FONT_SP = 9.5f
@@ -89,6 +91,7 @@ class MainActivity : AppCompatActivity() {
 
     private var dfuProfile = DfuChipProfile.UP_TO_A9
     private var currentToolType = ToolType.CHECKRA1N
+    private var isBinaryReady = false
     private var currentDevice = DetectedDevice(DeviceMode.DISCONNECTED)
     private var lastChipPopupCpid: String? = null
     private var lastIncompatibleWarnKey: String? = null
@@ -100,7 +103,6 @@ class MainActivity : AppCompatActivity() {
     private var detectedRootManager: String? = null
     private var chipDialog: Dialog? = null
     private var crashDialog: Dialog? = null
-    private var skipCrashClearOnDismiss = false
 
     @Volatile
     private var isDownloadingBinary = false
@@ -169,6 +171,8 @@ class MainActivity : AppCompatActivity() {
         dfuProfile = savedInstanceState?.getString(STATE_DFU_PROFILE)
             ?.let { runCatching { DfuChipProfile.valueOf(it) }.getOrNull() }
             ?: DfuChipProfile.UP_TO_A9
+        lastChipPopupCpid = savedInstanceState?.getString(STATE_LAST_CHIP_POPUP_CPID)
+        lastIncompatibleWarnKey = savedInstanceState?.getString(STATE_LAST_INCOMPATIBLE_WARN_KEY)
         updateDfuChipButton()
 
         loadLogViewPrefs()
@@ -250,6 +254,8 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_DFU_PROFILE, dfuProfile.name)
+        outState.putString(STATE_LAST_CHIP_POPUP_CPID, lastChipPopupCpid)
+        outState.putString(STATE_LAST_INCOMPATIBLE_WARN_KEY, lastIncompatibleWarnKey)
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -279,12 +285,13 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         chipDialog?.dismiss()
         chipDialog = null
-        if (crashDialog != null) {
-            skipCrashClearOnDismiss = isChangingConfigurations
-            crashDialog?.dismiss()
-            skipCrashClearOnDismiss = false
-            crashDialog = null
+        crashDialog?.let { dlg ->
+            if (isChangingConfigurations) {
+                dlg.setOnDismissListener(null)
+            }
+            dlg.dismiss()
         }
+        crashDialog = null
         super.onDestroy()
         if (::dfuTimer.isInitialized) {
             dfuTimer.cancelSilent()
@@ -361,7 +368,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isCurrentToolBlockedByChip(): Boolean =
-        ChipCompatibility.isSupported(currentToolType, currentDevice.cpidHex) == false
+        isBinaryReady && ChipCompatibility.isSupported(currentToolType, currentDevice.cpidHex) == false
 
     private fun chipDisplayName(device: DetectedDevice): String {
         val chip = device.chipName ?: return "Apple"
@@ -680,16 +687,17 @@ class MainActivity : AppCompatActivity() {
             // Подходящий бинарник подбираем и в DFU, и в уже готовом pwnDFU.
             val cpid = detected.cpidHex?.uppercase()
             if (cpid != null && detected.chipName != null && cpid != lastChipPopupCpid) {
-                lastChipPopupCpid = cpid
                 val status = binaryManager.getStatus()
                 val alreadyCompatible = status.isReady &&
                     ChipCompatibility.isSupported(status.toolType, detected.cpidHex) == true
-                if (!alreadyCompatible &&
-                    session.state.value is SessionState.Idle &&
+                if (alreadyCompatible) {
+                    lastChipPopupCpid = cpid
+                } else if (session.state.value is SessionState.Idle &&
                     !session.isRunnerActive &&
                     !dfuTimer.isActive &&
                     !isDownloadingBinary
                 ) {
+                    lastChipPopupCpid = cpid
                     showChipDetectedDialog(detected)
                 }
             }
@@ -726,7 +734,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun maybeWarnIncompatibleBinary(detected: DetectedDevice) {
-        if (!detected.isConnected) return
+        if (!detected.isConnected || !isBinaryReady) return
         val supported = ChipCompatibility.isSupported(currentToolType, detected.cpidHex)
         if (supported == false) {
             val key = "${currentToolType.name}:${detected.cpidHex}"
@@ -786,6 +794,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshBinaryStatus() {
         val status = binaryManager.getStatus()
         currentToolType = status.toolType
+        isBinaryReady = status.isReady
         diagLogger.log("BIN", "source=${status.source} tool=${status.toolType} size=${status.sizeBytes}")
 
         val isGaster = status.isReady && status.toolType == ToolType.GASTER
@@ -1043,30 +1052,39 @@ class MainActivity : AppCompatActivity() {
                     Log.getStackTraceString(throwable)
                 )
                 logger.flush()
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
+            } finally {
+                previous?.uncaughtException(thread, throwable)
             }
-            previous?.uncaughtException(thread, throwable)
         }
     }
 
     private fun showCrashDialog(logFile: File) {
-        crashDialog?.dismiss()
+        crashDialog?.let {
+            it.setOnDismissListener(null)
+            it.dismiss()
+        }
+        var saveFailed = false
         val dialog = AppDialog.show(
             context = this,
             title = getString(R.string.dlg_crash_title),
             message = getString(R.string.dlg_crash_message, logFile.name),
             positiveText = getString(R.string.dlg_crash_btn_save),
-            onPositive = { saveCrashLog(logFile) },
+            onPositive = {
+                if (saveCrashLog(logFile) == null) saveFailed = true
+            },
             neutralText = getString(R.string.dlg_crash_btn_issue),
             onNeutral = {
                 if (saveCrashLog(logFile) != null) {
                     openIssuesPage()
+                } else {
+                    saveFailed = true
                 }
             },
             negativeText = getString(R.string.btn_cancel)
         )
         dialog.setOnDismissListener {
-            if (!skipCrashClearOnDismiss) {
+            if (!saveFailed) {
                 CrashRecovery.clearPendingFile(applicationContext)
             }
             if (crashDialog === dialog) crashDialog = null

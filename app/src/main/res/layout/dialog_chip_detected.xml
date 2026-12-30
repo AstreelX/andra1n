@@ -63,7 +63,6 @@
             android:paddingVertical="5dp"
             android:text="@string/chip_dialog_btn_close"
             android:textColor="@color/text_primary"
-            android:textSize="11sp"
-            android:visibility="gone" />
+            android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
