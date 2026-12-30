@@ -34,7 +34,7 @@ object ChipDetectedDialog {
         binaryManager: BinaryManager,
         onSelectPreset: (PresetBinary) -> Unit,
         onDownloadPreset: (PresetBinary) -> Unit
-    ): Boolean {
+    ): Dialog? {
         val presets = ChipCompatibility.supportedPresets(detected.cpidHex).orEmpty()
         val status = binaryManager.getStatus()
 
@@ -45,7 +45,7 @@ object ChipDetectedDialog {
             } else {
                 onDownloadPreset(preset)
             }
-            return false
+            return null
         }
 
         val dialog = Dialog(context)
@@ -72,13 +72,8 @@ object ChipDetectedDialog {
             binding.containerChipTools.visibility = View.GONE
             binding.tvChipDialogEmpty.visibility = View.VISIBLE
             binding.tvChipDialogEmpty.text = context.getString(R.string.dlg_chip_detected_no_tools, chipLabel)
-            binding.btnChipDialogClose.visibility = View.VISIBLE
-            binding.btnChipDialogClose.setOnClickListener { dialog.dismiss() }
-            dialog.setCancelable(true)
-            dialog.setCanceledOnTouchOutside(true)
         } else {
             binding.tvChipDialogSubtitle.text = context.getString(R.string.chip_dialog_subtitle_supported)
-            binding.btnChipDialogClose.visibility = View.GONE
             binding.tvChipDialogEmpty.visibility = View.GONE
             val inflater = LayoutInflater.from(context)
             val marginPx = (6 * context.resources.displayMetrics.density).toInt()
@@ -122,13 +117,15 @@ object ChipDetectedDialog {
                 }
                 binding.containerChipTools.addView(row.root)
             }
-            // Пока пользователь не выбрал подходящий бинарник, окно не закрывается.
-            dialog.setCancelable(false)
-            dialog.setCanceledOnTouchOutside(false)
         }
 
+        binding.btnChipDialogClose.visibility = View.VISIBLE
+        binding.btnChipDialogClose.setOnClickListener { dialog.dismiss() }
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(true)
+
         dialog.show()
-        return true
+        return dialog
     }
 
     private fun descriptionRes(preset: PresetBinary): Int = when (preset) {

@@ -1,5 +1,6 @@
 package net.astreel.andra1n
 
+import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -99,6 +100,7 @@ class MainActivity : AppCompatActivity() {
 
     private var logFontSp = DEFAULT_LOG_FONT_SP
     private var detectedRootManager: String? = null
+    private var chipDialog: Dialog? = null
 
     @Volatile
     private var isDownloadingBinary = false
@@ -284,6 +286,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        chipDialog?.dismiss()
+        chipDialog = null
         super.onDestroy()
         if (::dfuTimer.isInitialized) {
             dfuTimer.cancelSilent()
@@ -679,7 +683,11 @@ class MainActivity : AppCompatActivity() {
             val cpid = detected.cpidHex?.uppercase()
             if (cpid != null && detected.chipName != null && cpid != lastChipPopupCpid) {
                 lastChipPopupCpid = cpid
-                if (session.state.value is SessionState.Idle &&
+                val status = binaryManager.getStatus()
+                val alreadyCompatible = status.isReady &&
+                    ChipCompatibility.isSupported(status.toolType, detected.cpidHex) == true
+                if (!alreadyCompatible &&
+                    session.state.value is SessionState.Idle &&
                     !session.isRunnerActive &&
                     !dfuTimer.isActive &&
                     !isDownloadingBinary
@@ -694,7 +702,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showChipDetectedDialog(detected: DetectedDevice) {
-        val shown = ChipDetectedDialog.show(
+        chipDialog?.dismiss()
+        val dialog = ChipDetectedDialog.show(
             context = this,
             detected = detected,
             binaryManager = binaryManager,
@@ -706,9 +715,10 @@ class MainActivity : AppCompatActivity() {
             },
             onDownloadPreset = { preset -> downloadPresetBinary(preset) }
         )
+        chipDialog = dialog
         diagLogger.log(
             "USB_CHIP",
-            if (shown) {
+            if (dialog != null) {
                 "Popup shown: chip=${detected.chipName} cpid=${detected.cpidHex} supported=${ChipCompatibility.supportedPresetNames(detected.cpidHex).joinToString(",")}"
             } else {
                 "Auto-selected single compatible binary for chip=${detected.chipName} cpid=${detected.cpidHex}"
