@@ -8,7 +8,7 @@ object Ansi {
     data class Segment(val text: String, val color: Int?)
 
     private val ANSI_REGEX = Regex("\\u001B\\[[0-9;?]*[ -/]*[@-~]")
-    private val SGR_REGEX = Regex("\\u001B\\[([0-9;]*)m")
+    private val CSI_REGEX = Regex("\\u001B\\[[0-9;?]*[ -/]*[@-~]")
 
     private val palette = mapOf(
         30 to 0xFF6B7280.toInt(),
@@ -45,17 +45,34 @@ object Ansi {
         while (i < input.length) {
             val ch = input[i]
             if (ch == '\u001B' && i + 1 < input.length && input[i + 1] == '[') {
-                val m = SGR_REGEX.matchAt(input, i)
+                val m = CSI_REGEX.matchAt(input, i)
                 if (m != null) {
-                    flush()
-                    val codes = m.groupValues[1].split(';').mapNotNull { it.toIntOrNull() }
-                    if (codes.isEmpty() || codes.contains(0)) {
-                        currentColor = null
-                    } else {
-                        for (code in codes) {
-                            when {
-                                code == 39 || code == 0 -> currentColor = null
-                                code in 30..37 || code in 90..97 -> currentColor = palette[code]
+                    val seq = m.value
+                    val isSgr = seq.endsWith("m")
+                    if (isSgr) {
+                        flush()
+                        val body = seq.substring(2, seq.length - 1)
+                        val codes = if (body.isEmpty()) emptyList()
+                        else body.split(';').mapNotNull { it.toIntOrNull() }
+                        if (codes.isEmpty()) {
+                            currentColor = null
+                        } else {
+                            var k = 0
+                            while (k < codes.size) {
+                                val code = codes[k]
+                                when {
+                                    code == 0 || code == 39 -> currentColor = null
+                                    code in 30..37 || code in 90..97 -> currentColor = palette[code]
+                                    code == 38 || code == 48 -> {
+                                        // 256-color / truecolor: skip parameters so they don't
+                                        // accidentally match basic color codes 30..37 / 90..97
+                                        if (k + 1 < codes.size) {
+                                            val mode = codes[k + 1]
+                                            k += if (mode == 5) 2 else if (mode == 2) 4 else 1
+                                        }
+                                    }
+                                }
+                                k++
                             }
                         }
                     }
