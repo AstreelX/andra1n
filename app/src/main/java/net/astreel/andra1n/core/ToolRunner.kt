@@ -5,6 +5,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -30,8 +32,10 @@ open class ToolRunner {
     )
 
     companion object {
-        private val ANSI_REGEX = Regex("\\u001B\\[[;?\\d]*[ -/]*[@-~]")
         private const val PID_MARKER = "__ANDRA1N_PID__:"
+
+        /** Процесс остановлен нами (Stop/автостоп/watchdog), а не завершился сам. */
+        const val EXIT_STOPPED = -2
 
         fun buildArgs(config: RunConfig): List<String> {
             return when (config.toolType) {
@@ -72,11 +76,14 @@ open class ToolRunner {
             }
         }
 
-        fun stripAnsi(line: String): String = line.replace(ANSI_REGEX, "").replace("\r", "")
+        fun stripAnsi(line: String): String = Ansi.strip(line)
     }
 
     private val currentProcess = AtomicReference<Process?>(null)
     private val currentPid = AtomicInteger(-1)
+    // Процессы, которые мы остановили сами (Stop/автостоп/watchdog/перезапуск).
+    // Для них InterruptedIOException при close() из другого потока — норма, а не ошибка.
+    private val intentionallyStopped = Collections.newSetFromMap(ConcurrentHashMap<Process, Boolean>())
 
     open val isRunning: Boolean
         get() = currentProcess.get()?.isAlive == true
@@ -114,17 +121,20 @@ open class ToolRunner {
                     }
                     val clean = stripAnsi(rawLine)
                     if (clean.isNotEmpty()) {
-                        onLine(clean)
+                        onLine(rawLine.trimEnd('\r'))
                     }
                 }
             }
-            process.waitFor()
+            val exitCode = process.waitFor()
+            if (intentionallyStopped.contains(process)) EXIT_STOPPED else exitCode
         } catch (e: Exception) {
-            if (isActive) {
+            val stoppedByUs = intentionallyStopped.contains(process)
+            if (isActive && !stoppedByUs) {
                 onLine("[ERR] Output stream interrupted: ${e.message}")
             }
-            -1
+            if (stoppedByUs) EXIT_STOPPED else -1
         } finally {
+            intentionallyStopped.remove(process)
             currentProcess.compareAndSet(process, null)
             currentPid.set(-1)
         }
@@ -133,6 +143,9 @@ open class ToolRunner {
     open suspend fun stop() = withContext(Dispatchers.IO) {
         val pid = currentPid.getAndSet(-1)
         val proc = currentProcess.getAndSet(null)
+        if (proc != null) {
+            intentionallyStopped.add(proc)
+        }
         if (pid > 0 || proc != null) {
             RootShell.killToolProcess(if (pid > 0) pid else null)
         }

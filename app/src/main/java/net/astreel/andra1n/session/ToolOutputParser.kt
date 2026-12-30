@@ -29,7 +29,8 @@ object ToolOutputParser {
         type == ToolType.GASTER || isLegacyHomeButtonPwnTool(type)
 
     fun needsPrecreatedUsbNodes(type: ToolType): Boolean =
-        type == ToolType.CHECKRA1N ||
+        type == ToolType.PRIMEPWN ||
+            type == ToolType.CHECKRA1N ||
             type == ToolType.PALERA1N ||
             type == ToolType.GASTER
 

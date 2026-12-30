@@ -15,6 +15,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.Locale
 
 /**
  * Обёртка для выполнения команд от имени root (Magisk / KernelSU / APatch).
@@ -228,6 +229,40 @@ object RootShell {
         val res = exec(script)
         val ok = res.output.contains("TMP_OK:")
         Pair(ok, res.output.ifEmpty { "exit=${res.exitCode}" })
+    }
+
+    /**
+     * Определяет тип root-менеджера (Magisk / KernelSU / APatch).
+     */
+    suspend fun detectRootType(): String? = withContext(Dispatchers.IO) {
+        val script = """
+            v=${'$'}(su -v 2>/dev/null)
+            case "${'$'}v" in
+              *Magisk*|*MAGISK*) echo "MAGISK" ;;
+              *KernelSU*|*KSU*) echo "KSU" ;;
+              *APatch*|*APATCH*) echo "AP" ;;
+              *)
+                if [ -d /data/adb/ksu ] || [ -f /data/adb/ksu/bin/ksud ] || command -v ksud >/dev/null 2>&1; then
+                  echo "KSU"
+                elif [ -d /data/adb/ap ] || [ -f /data/adb/ap/bin/apd ] || command -v apd >/dev/null 2>&1; then
+                  echo "AP"
+                elif [ -d /data/adb/magisk ] || [ -f /data/adb/magisk/magisk64 ] || command -v magisk >/dev/null 2>&1; then
+                  echo "MAGISK"
+                else
+                  echo "UNKNOWN"
+                fi
+                ;;
+            esac
+        """.trimIndent()
+        val res = exec(script, timeoutMs = 8000L)
+        if (!res.isSuccess) return@withContext null
+        val out = res.output.uppercase(Locale.US)
+        when {
+            out.contains("KSU") -> "KernelSU"
+            out.contains("MAGISK") -> "Magisk"
+            out.contains("\nAP") || out.startsWith("AP") || out.contains("APATCH") -> "APatch"
+            else -> null
+        }
     }
 
     /**

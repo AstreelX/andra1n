@@ -12,6 +12,12 @@ enum class DeviceMode(val title: String) {
     WTF("WTF Mode")
 }
 
+enum class DfuChipProfile {
+    UP_TO_A9,
+    A10,
+    A11
+}
+
 data class DetectedDevice(
     val mode: DeviceMode,
     val vendorId: Int = 0,
@@ -30,9 +36,11 @@ data class DetectedDevice(
     val chipName: String? get() = AppleDeviceParser.chipName(cpidHex)
 
     /**
-     * true — A10/A11 (кнопки VolDown + Power), false — S5L8720–A9 (Home + Power), null — чип неизвестен.
+     * true - A10/A11 (кнопки VolDown + Power), false - S5L8720-A9 (Home + Power), null - чип неизвестен.
      */
     val isA10A11Chip: Boolean? get() = AppleDeviceParser.isA10A11Chip(cpidHex)
+
+    val dfuProfile: DfuChipProfile? get() = AppleDeviceParser.dfuProfileForChip(cpidHex)
 }
 
 /**
@@ -95,6 +103,18 @@ object AppleDeviceParser {
     fun isA7Cpid(cpidHex: String?): Boolean {
         val norm = cpidHex?.uppercase(Locale.US) ?: return false
         return norm == "8960" || norm == "8965"
+    }
+
+    fun dfuProfileForChip(cpidHex: String?): DfuChipProfile? {
+        val norm = cpidHex?.uppercase(Locale.US) ?: return null
+        return when (norm) {
+            "8010", "8011" -> DfuChipProfile.A10
+            "8015" -> DfuChipProfile.A11
+            "8720", "8920", "8922", "8930", "8940", "8942", "8945",
+            "8950", "8955", "8960", "8965", "7000", "7001", "7002",
+            "8000", "8001", "8002", "8003", "8004" -> DfuChipProfile.UP_TO_A9
+            else -> null
+        }
     }
 
     fun mapPidToMode(pid: Int, serialNumber: String? = null): DeviceMode = when (pid) {

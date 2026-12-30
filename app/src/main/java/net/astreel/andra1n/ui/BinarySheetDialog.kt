@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import net.astreel.andra1n.R
 import net.astreel.andra1n.core.BinaryManager
+import net.astreel.andra1n.core.ChipCompatibility
 import net.astreel.andra1n.core.PresetBinary
 import net.astreel.andra1n.databinding.DialogBinarySheetBinding
 
@@ -25,6 +26,7 @@ object BinarySheetDialog {
     fun show(
         context: Context,
         binaryManager: BinaryManager,
+        connectedCpid: String? = null,
         onSelectPreset: (PresetBinary) -> Unit,
         onDownloadPreset: (PresetBinary) -> Unit,
         onPickLocalFile: () -> Unit
@@ -47,6 +49,19 @@ object BinarySheetDialog {
         fun bindPresetRow(row: View, badge: TextView, preset: PresetBinary) {
             val isActive = status.activePreset == preset
             val isDownloaded = binaryManager.isPresetDownloaded(preset)
+            val incompatible = ChipCompatibility.isSupported(preset.toolType, connectedCpid) == false
+
+            if (incompatible) {
+                badge.text = context.getString(R.string.sheet_badge_incompatible)
+                badge.setTextColor(ContextCompat.getColor(context, R.color.text_muted))
+                row.alpha = 0.35f
+                row.isClickable = false
+                row.isFocusable = false
+                row.setOnClickListener(null)
+                row.setOnLongClickListener(null)
+                return
+            }
+            row.alpha = 1.0f
 
             when {
                 isActive -> {

@@ -13,6 +13,7 @@
     <color name="accent_amber">#FFB300</color>
     <color name="accent_red">#FF5252</color>
     <color name="accent_blue">#58A6FF</color>
+    <color name="accent_purple">#E040FB</color>
 
     <color name="btn_primary_bg">#1F6FEB</color>
     <color name="btn_danger_bg">#B71C1C</color>

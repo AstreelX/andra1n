@@ -381,6 +381,33 @@ object AppleUsbDetector {
     }
 
     /**
+     * Дамп системных служб USB для диагностики (долгое нажатие на логотип).
+     */
+    suspend fun collectSystemDump(): String = withContext(Dispatchers.IO) {
+        val cmd = """
+            echo "date: $(date 2>/dev/null)"
+            echo "dumpsys_usb:"
+            dumpsys usb 2>&1 | head -n 220
+            echo "usb_props:"
+            getprop 2>/dev/null | grep -iE "usb|otg|dwc|xhci|musb" | head -n 60
+            echo "dev_bus_usb:"
+            ls -laR /dev/bus/usb 2>&1
+            echo "sysfs_apple:"
+            for d in /sys/bus/usb/devices/*; do
+              if [ -f "${'$'}d/idVendor" ]; then
+                v=$(cat "${'$'}d/idVendor" 2>/dev/null)
+                if [ "${'$'}v" = "05ac" ] || [ "${'$'}v" = "05AC" ]; then
+                  echo "${'$'}d vid=${'$'}v pid=$(cat "${'$'}d/idProduct" 2>/dev/null) bus=$(cat "${'$'}d/busnum" 2>/dev/null) dev=$(cat "${'$'}d/devnum" 2>/dev/null) speed=$(cat "${'$'}d/speed" 2>/dev/null) auth=$(cat "${'$'}d/authorized" 2>/dev/null) serial=$(cat "${'$'}d/serial" 2>/dev/null)"
+                fi
+              fi
+            done
+            echo "dmesg_usb_tail:"
+            dmesg 2>/dev/null | grep -iE "usb|dwc|xhci|05ac|apple|dfu|hub" | grep -vE "avc:.*denied" | tail -n 40
+        """.trimIndent()
+        RootShell.exec(cmd).output
+    }
+
+    /**
      * Собирает снимок USB-устройств и хвост dmesg для диагностики ошибок (-76 / -31 / -26).
      */
     suspend fun collectUsbErrorSnapshot(): String = withContext(Dispatchers.IO) {
@@ -405,14 +432,81 @@ object AppleUsbDetector {
     private fun mapPidToMode(pid: Int): DeviceMode = AppleDeviceParser.mapPidToMode(pid)
 
     /**
-     * Устраняет гонку Android ueventd vs checkra1n (error code: -76 ENOENT):
-     * checkra1n получает netlink uevent и открывает /dev/bus/usb/BBB/DDD на 15-35 мс раньше,
-     * чем ueventd успевает сделать mknod.
-     *
-     * Заранее создаёт char-узлы (major 189, minor = (bus-1)*128 + (dev-1)) для следующих
-     * 6 номеров устройств на текущей шине (и dev 2..5 на случай сброса шины).
-     * Возвращает список созданных путей для последующей очистки и отчёт для лога.
+     * Фоновый USB-binder (root): каждые 50 мс выставляет authorized=1 для Apple-устройств
+     * и chmod 666 уже существующим узлам /dev/bus/usb/BBB/DDD (mknod не делает).
+     * Нужен для стабильного reconnect после сброса в a6barking.
      */
+    suspend fun startUsbBinder(): Boolean = withContext(Dispatchers.IO) {
+        val script = """
+p=${'$'}(cat /data/local/tmp/andra1n_ipx_binder.pid 2>/dev/null)
+if [ -n "${'$'}p" ] && [ -d "/proc/${'$'}p" ] && grep -qa 'ANDRA1N_IPX_BINDER' "/proc/${'$'}p/cmdline" 2>/dev/null; then
+  kill "${'$'}p" 2>/dev/null
+  sleep 0.1 2>/dev/null || true
+  if kill -0 "${'$'}p" 2>/dev/null; then kill -9 "${'$'}p" 2>/dev/null; fi
+fi
+rm -f /data/local/tmp/andra1n_ipx_binder.pid
+mkdir -p /dev/bus/usb
+for n in /dev/bus/usb/*/*; do
+  [ -e "${'$'}n" ] || continue
+  active=0
+  for d in /sys/bus/usb/devices/*/; do
+    [ -f "${'$'}d/busnum" ] || continue
+    db=${'$'}(cat "${'$'}d/busnum" 2>/dev/null)
+    dv=${'$'}(cat "${'$'}d/devnum" 2>/dev/null)
+    [ -n "${'$'}db" ] || continue
+    pth=/dev/bus/usb/${'$'}(printf '%03d' "${'$'}db")/${'$'}(printf '%03d' "${'$'}dv")
+    [ "${'$'}pth" = "${'$'}n" ] && active=1 && break
+  done
+  [ "${'$'}active" = "0" ] && rm -f "${'$'}n" 2>/dev/null
+done
+sh -c '
+end=${'$'}(( ${'$'}(date +%s 2>/dev/null || echo 0) + 1800 ))
+while :; do
+  for d in /sys/bus/usb/devices/*/; do
+    case "${'$'}d" in *:*) continue ;; esac
+    [ -f "${'$'}d/idVendor" ] || continue
+    [ "${'$'}(cat "${'$'}d/idVendor" 2>/dev/null)" = "05ac" ] || continue
+    if [ -f "${'$'}d/authorized" ] && [ "${'$'}(cat "${'$'}d/authorized" 2>/dev/null)" = "0" ]; then
+      echo 1 > "${'$'}d/authorized" 2>/dev/null
+    fi
+    b=${'$'}(cat "${'$'}d/busnum" 2>/dev/null)
+    v=${'$'}(cat "${'$'}d/devnum" 2>/dev/null)
+    [ -n "${'$'}b" ] && [ -n "${'$'}v" ] || continue
+    n=/dev/bus/usb/${'$'}(printf '%03d' "${'$'}b")/${'$'}(printf '%03d' "${'$'}v")
+    [ -e "${'$'}n" ] && chmod 666 "${'$'}n" 2>/dev/null
+  done
+  now=${'$'}(date +%s 2>/dev/null || echo 0)
+  if [ "${'$'}now" -gt 0 ] && [ "${'$'}end" -gt 0 ] && [ "${'$'}now" -ge "${'$'}end" ]; then break; fi
+  sleep 0.05 2>/dev/null || sleep 1
+done
+' ANDRA1N_IPX_BINDER </dev/null >/dev/null 2>&1 &
+pid=${'$'}!
+echo "${'$'}pid" > /data/local/tmp/andra1n_ipx_binder.pid
+if [ -n "${'$'}pid" ] && kill -0 "${'$'}pid" 2>/dev/null; then
+  echo "IPX_BINDER_STARTED:${'$'}pid"
+fi
+""".trimIndent()
+        val res = RootShell.exec(script)
+        res.isSuccess && Regex("IPX_BINDER_STARTED:\\d+").containsMatchIn(res.output)
+    }
+
+    suspend fun stopUsbBinder(): Boolean = withContext(Dispatchers.IO) {
+        val script = """
+p=${'$'}(cat /data/local/tmp/andra1n_ipx_binder.pid 2>/dev/null)
+if [ -n "${'$'}p" ] && [ -d "/proc/${'$'}p" ] && grep -qa 'ANDRA1N_IPX_BINDER' "/proc/${'$'}p/cmdline" 2>/dev/null; then
+  kill "${'$'}p" 2>/dev/null
+  sleep 0.05 2>/dev/null || true
+  if kill -0 "${'$'}p" 2>/dev/null; then kill -9 "${'$'}p" 2>/dev/null; fi
+fi
+rm -f /data/local/tmp/andra1n_ipx_binder.pid
+if [ -z "${'$'}p" ] || ! kill -0 "${'$'}p" 2>/dev/null; then
+  echo "IPX_BINDER_STOPPED"
+fi
+""".trimIndent()
+        val res = RootShell.exec(script)
+        res.output.contains("IPX_BINDER_STOPPED")
+    }
+
     private var lastKnownBusNum = 1
     private var lastKnownDevNum = 2
 
@@ -424,6 +518,15 @@ object AppleUsbDetector {
         if (d != null && d >= 2) lastKnownDevNum = d
     }
 
+    /**
+     * Устраняет гонку Android ueventd vs checkra1n (error code: -76 ENOENT):
+     * checkra1n получает netlink uevent и открывает /dev/bus/usb/BBB/DDD на 15-35 мс раньше,
+     * чем ueventd успевает сделать mknod.
+     *
+     * Заранее создаёт char-узлы (major 189, minor = (bus-1)*128 + (dev-1)) для следующих
+     * 6 номеров устройств на текущей шине (и dev 2..5 на случай сброса шины).
+     * Возвращает список созданных путей для последующей очистки и отчёт для лога.
+     */
     suspend fun precreateNextUsbNodes(currentDevicePath: String?): Pair<List<String>, String> = withContext(Dispatchers.IO) {
         rememberDevicePath(currentDevicePath)
 

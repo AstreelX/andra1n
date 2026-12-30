@@ -26,6 +26,7 @@ class DiagnosticLogger(private val context: Context) {
     private val lock = Any()
 
     private var writer: BufferedWriter? = null
+    private var backupWriter: BufferedWriter? = null
     private var logUri: Uri? = null
     private var logFile: File? = null
 
@@ -37,6 +38,16 @@ class DiagnosticLogger(private val context: Context) {
             if (writer != null) return displayPath
 
             val fileName = "andra1n_${fileTimeFormat.format(Date())}.txt"
+
+            // 0. Резервная копия во внутренней памяти (переживает падение/зависание)
+            try {
+                val backupDir = File(context.filesDir, "logs")
+                if (!backupDir.exists()) backupDir.mkdirs()
+                val bf = CrashRecovery.currentSessionLogFile(context)
+                backupWriter = BufferedWriter(OutputStreamWriter(FileOutputStream(bf, false), Charsets.UTF_8))
+            } catch (_: Exception) {
+                backupWriter = null
+            }
 
             // 1. Android 10+ (API 29+): пишем напрямую в Download/andra1n/ через MediaStore без разрешений
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -140,6 +151,27 @@ class DiagnosticLogger(private val context: Context) {
             }
         } catch (_: Exception) {
         }
+        try {
+            backupWriter?.apply {
+                write(line)
+                newLine()
+                flush()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun flush() {
+        synchronized(lock) {
+            try {
+                writer?.flush()
+            } catch (_: Exception) {
+            }
+            try {
+                backupWriter?.flush()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun createShareIntent(): Intent? {
@@ -159,7 +191,13 @@ class DiagnosticLogger(private val context: Context) {
                 writer?.close()
             } catch (_: Exception) {
             }
+            try {
+                backupWriter?.flush()
+                backupWriter?.close()
+            } catch (_: Exception) {
+            }
             writer = null
+            backupWriter = null
         }
     }
 }
