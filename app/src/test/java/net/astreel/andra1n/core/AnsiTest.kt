@@ -32,4 +32,21 @@ class AnsiTest {
         // 31 inside 38;5;31 / 38;2;... must not switch to red
         assertTrue(segments.none { it.color == 0xFFFF5252.toInt() })
     }
+
+    @Test fun truecolorAndBackgroundAreParsed() {
+        val segments = Ansi.parse("\u001B[38;2;10;20;30m\u001B[48;2;40;50;60mX\u001B[0mY")
+        assertEquals(2, segments.size)
+        assertEquals(Ansi.Segment("X", 0xFF0A141E.toInt(), 0xFF28323C.toInt()), segments[0])
+        assertEquals(Ansi.Segment("Y", null, null), segments[1])
+    }
+
+    @Test fun xterm256ColorsAreParsed() {
+        val segments = Ansi.parse("\u001B[38;5;196mR\u001B[0m\u001B[48;5;21mB\u001B[49mC")
+        assertEquals(3, segments.size)
+        assertEquals(Ansi.Segment("R", xterm256ForTest(196), null), segments[0])
+        assertEquals(Ansi.Segment("B", null, xterm256ForTest(21)), segments[1])
+        assertEquals(Ansi.Segment("C", null, null), segments[2])
+    }
+
+    private fun xterm256ForTest(n: Int): Int = Ansi.parse("\u001B[38;5;${n}mX").first().color!!
 }
