@@ -678,7 +678,7 @@ class MainActivity : AppCompatActivity() {
         usbPollJob = lifecycleScope.launch {
             while (isActive) {
                 delay(if (session.isRunnerActive || dfuTimer.isActive) 800 else 2200)
-                refreshUsbUi(logChangeToUi = !session.isRunnerActive, allowRootFallbackOverride = false)
+                refreshUsbUi(logChangeToUi = !session.isRunnerActive, allowRootFallbackOverride = true)
             }
         }
     }
