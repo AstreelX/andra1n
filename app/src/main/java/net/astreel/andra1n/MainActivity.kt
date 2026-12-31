@@ -1,5 +1,8 @@
 package net.astreel.andra1n
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -12,6 +15,7 @@ import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -19,8 +23,10 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.util.Log
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -65,8 +71,10 @@ import net.astreel.andra1n.ui.AppDialog
 import net.astreel.andra1n.ui.BinarySheetDialog
 import net.astreel.andra1n.ui.ChipDetectedDialog
 import net.astreel.andra1n.ui.DfuTimerController
+import net.astreel.andra1n.ui.FadeInSpan
 import net.astreel.andra1n.ui.UpdateDialog
 import java.io.File
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -77,7 +85,8 @@ class MainActivity : AppCompatActivity() {
         private const val LOG_VIEW_PREFS = "andra1n_log_view_prefs"
         private const val KEY_LOG_FONT_SP = "log_font_sp_v2"
         private const val DEFAULT_LOG_FONT_SP = 9.5f
-        private val LOG_FONT_SIZES = floatArrayOf(9.5f, 10.5f, 11.5f, 12.5f, 13.5f, 14.5f, 16.0f)
+        private const val ART_TIMESTAMP_MAX_FONT_SP = 10.5f
+        private val LOG_FONT_SIZES = floatArrayOf(9.5f, 10.5f, 11.5f, 12.5f)
 
         @Volatile
         private var crashHandlerInstalled = false
@@ -103,6 +112,14 @@ class MainActivity : AppCompatActivity() {
     private var detectedRootManager: String? = null
     private var chipDialog: Dialog? = null
     private var crashDialog: Dialog? = null
+    private var logScrollAnimator: ValueAnimator? = null
+    private val logFadeAnimators = mutableSetOf<ValueAnimator>()
+    private var logAutoScroll = true
+    private var logUserTouching = false
+    private var suppressLogScrollTracking = false
+    private var logScrollFollowPending = false
+    private val showArtTimestamps: Boolean
+        get() = logFontSp <= ART_TIMESTAMP_MAX_FONT_SP + 0.01f
 
     @Volatile
     private var isDownloadingBinary = false
@@ -283,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        cancelLogAnimations()
         chipDialog?.dismiss()
         chipDialog = null
         crashDialog?.let { dlg ->
@@ -404,6 +422,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        binding.scrollLogs.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    logUserTouching = true
+                    cancelLogScrollAnimation()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    logUserTouching = false
+                    logAutoScroll = isLogScrolledToBottom()
+                    if (logAutoScroll) scrollLogsToBottom(true)
+                }
+            }
+            false
+        }
+        binding.scrollLogs.setOnScrollChangeListener { _, _, _, _, _ ->
+            if (!suppressLogScrollTracking) {
+                logAutoScroll = isLogScrolledToBottom()
+            }
+        }
+        binding.tvLogs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (logAutoScroll && !logUserTouching) {
+                scrollLogsToBottom(true)
+            }
+        }
         binding.tvAppTitle.setOnLongClickListener {
             diagLogger.log("UI", "Long-click title: collect system dump & share log")
             lifecycleScope.launch {
@@ -521,6 +563,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnClearLog.setOnClickListener {
             LogStore.clearScreen()
+            cancelLogAnimations()
+            logAutoScroll = true
             binding.tvLogs.text = ""
             diagLogger.log("UI", "Log view cleared by user")
         }
@@ -996,34 +1040,116 @@ class MainActivity : AppCompatActivity() {
         return child.bottom - (binding.scrollLogs.height + binding.scrollLogs.scrollY) <= 48
     }
 
-    private fun scrollLogsToBottom() {
-        binding.scrollLogs.post {
-            val child = binding.scrollLogs.getChildAt(0) ?: return@post
-            val targetY = (child.bottom - binding.scrollLogs.height).coerceAtLeast(0)
-            binding.scrollLogs.scrollTo(0, targetY)
+    private fun scrollLogsTo(y: Int) {
+        suppressLogScrollTracking = true
+        binding.scrollLogs.scrollTo(0, y)
+        suppressLogScrollTracking = false
+    }
+
+    private fun cancelLogScrollAnimation() {
+        logScrollFollowPending = false
+        logScrollAnimator?.cancel()
+        logScrollAnimator = null
+    }
+
+    private fun scrollLogsToBottom(smooth: Boolean = true) {
+        if (isFinishing || isDestroyed) return
+        val sv = binding.scrollLogs
+        val child = sv.getChildAt(0) ?: return
+        val targetY = (child.bottom - sv.height).coerceAtLeast(0)
+        val startY = sv.scrollY
+        if (startY == targetY) return
+
+        if (logScrollAnimator?.isRunning == true) {
+            logScrollFollowPending = true
+            return
         }
+
+        if (!smooth || !sv.isAttachedToWindow) {
+            logScrollFollowPending = false
+            scrollLogsTo(targetY)
+            return
+        }
+
+        logScrollFollowPending = false
+        val duration = (110L + abs(targetY - startY) / 10L).coerceIn(110L, 210L)
+        val animator = ValueAnimator.ofInt(startY, targetY)
+        animator.duration = duration
+        animator.interpolator = DecelerateInterpolator()
+        animator.addUpdateListener { scrollLogsTo(it.animatedValue as Int) }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (logScrollAnimator === animation) {
+                    logScrollAnimator = null
+                }
+                if (logScrollFollowPending && logAutoScroll && !logUserTouching) {
+                    logScrollFollowPending = false
+                    scrollLogsToBottom(true)
+                }
+            }
+        })
+        logScrollAnimator = animator
+        animator.start()
+    }
+
+    private fun animateLogLineFade(fade: FadeInSpan) {
+        if (isFinishing || isDestroyed) return
+        val animator = ValueAnimator.ofInt(0, 255).apply {
+            duration = 150L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                fade.alpha = it.animatedValue as Int
+                binding.tvLogs.invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    fade.alpha = 255
+                    val text = binding.tvLogs.text
+                    if (text is Spannable && text.getSpanStart(fade) >= 0) {
+                        text.removeSpan(fade)
+                    }
+                    binding.tvLogs.invalidate()
+                    logFadeAnimators.remove(animation)
+                }
+            })
+        }
+        logFadeAnimators.add(animator)
+        animator.start()
+    }
+
+    private fun cancelLogAnimations() {
+        cancelLogScrollAnimation()
+        logFadeAnimators.toList().forEach { it.cancel() }
+        logFadeAnimators.clear()
     }
 
     private fun appendEntryToView(entry: LogStore.Entry, trimmed: Boolean) {
-        val wasAtBottom = isLogScrolledToBottom()
+        val shouldFollow = logAutoScroll && !logUserTouching
         if (trimmed) {
-            binding.tvLogs.text = LogStore.render(this)
+            cancelLogAnimations()
+            binding.tvLogs.text = LogStore.render(this, showArtTimestamps)
         } else {
-            binding.tvLogs.append(LogStore.renderEntry(this, entry))
+            val rendered = LogStore.renderEntry(this, entry, showArtTimestamps)
+            val fade = FadeInSpan(0)
+            rendered.setSpan(fade, 0, rendered.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            binding.tvLogs.append(rendered)
+            animateLogLineFade(fade)
         }
-        if (wasAtBottom) {
-            scrollLogsToBottom()
+        if (shouldFollow) {
+            // После переразметки TextView сработает layout-listener и докрутит до нового низа.
+            binding.scrollLogs.post { scrollLogsToBottom(!trimmed) }
         }
     }
 
     private fun renderLogsToView() {
-        binding.tvLogs.text = LogStore.render(this)
-        scrollLogsToBottom()
+        binding.tvLogs.text = LogStore.render(this, showArtTimestamps)
+        binding.scrollLogs.post { scrollLogsToBottom(false) }
     }
 
     private fun loadLogViewPrefs() {
         val p = getSharedPreferences(LOG_VIEW_PREFS, Context.MODE_PRIVATE)
-        logFontSp = p.getFloat(KEY_LOG_FONT_SP, DEFAULT_LOG_FONT_SP).coerceIn(9f, 18f)
+        logFontSp = p.getFloat(KEY_LOG_FONT_SP, DEFAULT_LOG_FONT_SP)
+            .coerceIn(LOG_FONT_SIZES.first(), LOG_FONT_SIZES.last())
     }
 
     private fun saveLogViewPrefs() {
@@ -1034,7 +1160,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyLogDisplayOptions() {
         if (!::binding.isInitialized) return
+        val wasAtBottom = isLogScrolledToBottom()
+        val oldScrollY = binding.scrollLogs.scrollY
         binding.tvLogs.setTextSize(TypedValue.COMPLEX_UNIT_SP, logFontSp)
+        binding.tvLogs.text = LogStore.render(this, showArtTimestamps)
+        binding.scrollLogs.post {
+            if (wasAtBottom) {
+                scrollLogsToBottom(false)
+            } else {
+                scrollLogsTo(oldScrollY.coerceAtLeast(0))
+            }
+        }
     }
 
     private fun installCrashHandler() {
