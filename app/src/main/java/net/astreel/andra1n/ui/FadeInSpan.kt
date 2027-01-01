@@ -14,6 +14,10 @@ class FadeInSpan(startAlpha: Int = 0) : CharacterStyle(), UpdateAppearance {
     var alpha: Int = startAlpha.coerceIn(0, 255)
 
     override fun updateDrawState(tp: TextPaint) {
-        tp.color = (tp.color and 0x00FFFFFF) or (alpha shl 24)
+        val a = alpha
+        tp.color = (tp.color and 0x00FFFFFF) or (a shl 24)
+        if (tp.bgColor != 0) {
+            tp.bgColor = (tp.bgColor and 0x00FFFFFF) or (a shl 24)
+        }
     }
 }
