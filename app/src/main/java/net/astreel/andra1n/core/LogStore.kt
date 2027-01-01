@@ -143,7 +143,7 @@ object LogStore {
         }
     }
 
-    private fun isBlockArtLine(text: String): Boolean {
+    internal fun isBlockArtLine(text: String): Boolean {
         val stripped = Ansi.strip(text)
         if (stripped.isEmpty()) return false
         if (stripped.length >= 40 && stripped.all { it == '=' }) return true

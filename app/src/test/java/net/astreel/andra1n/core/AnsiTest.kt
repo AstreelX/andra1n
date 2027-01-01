@@ -40,13 +40,84 @@ class AnsiTest {
         assertEquals(Ansi.Segment("Y", null, null), segments[1])
     }
 
-    @Test fun xterm256ColorsAreParsed() {
-        val segments = Ansi.parse("\u001B[38;5;196mR\u001B[0m\u001B[48;5;21mB\u001B[49mC")
-        assertEquals(3, segments.size)
-        assertEquals(Ansi.Segment("R", xterm256ForTest(196), null), segments[0])
-        assertEquals(Ansi.Segment("B", null, xterm256ForTest(21)), segments[1])
-        assertEquals(Ansi.Segment("C", null, null), segments[2])
+    @Test fun xterm256BaseSixteenColorsAreParsed() {
+        val segments = Ansi.parse(
+            "\u001B[38;5;0mA\u001B[38;5;1mB\u001B[38;5;9mC\u001B[38;5;15mD"
+        )
+        assertEquals(4, segments.size)
+        assertEquals(Ansi.Segment("A", 0xFF000000.toInt(), null), segments[0])
+        assertEquals(Ansi.Segment("B", 0xFF800000.toInt(), null), segments[1])
+        assertEquals(Ansi.Segment("C", 0xFFFF0000.toInt(), null), segments[2])
+        assertEquals(Ansi.Segment("D", 0xFFFFFFFF.toInt(), null), segments[3])
     }
 
-    private fun xterm256ForTest(n: Int): Int = Ansi.parse("\u001B[38;5;${n}mX").first().color!!
+    @Test fun xterm256CubeAndGrayscaleAreParsed() {
+        val segments = Ansi.parse(
+            "\u001B[38;5;196mR\u001B[0m" +
+                "\u001B[48;5;21mB\u001B[49m" +
+                "\u001B[38;5;16mC\u001B[0m" +
+                "\u001B[38;5;231mW\u001B[0m" +
+                "\u001B[38;5;232mg\u001B[0m" +
+                "\u001B[38;5;255mh"
+        )
+        assertEquals(6, segments.size)
+        assertEquals(Ansi.Segment("R", 0xFFFF0000.toInt(), null), segments[0])
+        assertEquals(Ansi.Segment("B", null, 0xFF0000FF.toInt()), segments[1])
+        assertEquals(Ansi.Segment("C", 0xFF000000.toInt(), null), segments[2])
+        assertEquals(Ansi.Segment("W", 0xFFFFFFFF.toInt(), null), segments[3])
+        assertEquals(Ansi.Segment("g", 0xFF080808.toInt(), null), segments[4])
+        assertEquals(Ansi.Segment("h", 0xFFEEEEEE.toInt(), null), segments[5])
+    }
+
+    @Test fun basicBackgroundsAreParsed() {
+        val expected = linkedMapOf(
+            40 to 0xFF0B0D10.toInt(),
+            41 to 0xFF7F1D1D.toInt(),
+            42 to 0xFF14532D.toInt(),
+            43 to 0xFF78350F.toInt(),
+            44 to 0xFF1E3A8A.toInt(),
+            45 to 0xFF581C87.toInt(),
+            46 to 0xFF164E63.toInt(),
+            47 to 0xFFE6EDF3.toInt(),
+            100 to 0xFF374151.toInt(),
+            101 to 0xFFEF4444.toInt(),
+            102 to 0xFF22C55E.toInt(),
+            103 to 0xFFF59E0B.toInt(),
+            104 to 0xFF3B82F6.toInt(),
+            105 to 0xFFA855F7.toInt(),
+            106 to 0xFF06B6D4.toInt(),
+            107 to 0xFFFFFFFF.toInt()
+        )
+        val input = buildString {
+            for (code in expected.keys) {
+                append("\u001B[").append(code).append("m").append(code).append("\u001B[0m")
+            }
+        }
+        val segments = Ansi.parse(input)
+        assertEquals(expected.size, segments.size)
+        expected.entries.forEachIndexed { index, (code, color) ->
+            assertEquals(Ansi.Segment(code.toString(), null, color), segments[index])
+        }
+    }
+
+    @Test fun resetCodesRestoreDefaultColors() {
+        val segments = Ansi.parse("\u001B[31;41mA\u001B[32mB\u001B[39mC\u001B[49mD")
+        assertEquals(
+            listOf(
+                Ansi.Segment("A", 0xFFFF5252.toInt(), 0xFF7F1D1D.toInt()),
+                Ansi.Segment("B", 0xFF00E676.toInt(), 0xFF7F1D1D.toInt()),
+                Ansi.Segment("C", null, 0xFF7F1D1D.toInt()),
+                Ansi.Segment("D", null, null)
+            ),
+            segments
+        )
+    }
+
+    @Test fun truncatedExtendedSequencesDoNotCrashOrLeakColor() {
+        val segments = Ansi.parse(
+            "\u001B[38;5mX\u001B[38;2;1;2mY\u001B[38mZ\u001B[48;5mW"
+        )
+        assertEquals("XYZW", segments.joinToString("") { it.text })
+        assertTrue(segments.all { it.color == null && it.background == null })
+    }
 }
