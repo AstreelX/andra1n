@@ -83,6 +83,10 @@ object RootShell {
         get() = consecutiveLaunchFailures.get() >= ROOT_LOSS_FAILURE_THRESHOLD
 
     @Volatile
+    var lastLaunchFailureReason: String? = null
+        private set
+
+    @Volatile
     private var session: ShellSession? = null
 
     private fun openSession(): ShellSession {
@@ -136,8 +140,10 @@ object RootShell {
     suspend fun exec(command: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS): CommandResult {
         val result = execRaw(command, timeoutMs)
         if (result.exitCode == -1) {
+            lastLaunchFailureReason = result.output.ifBlank { "unknown su error" }
             consecutiveLaunchFailures.incrementAndGet()
         } else {
+            lastLaunchFailureReason = null
             consecutiveLaunchFailures.set(0)
         }
         return result

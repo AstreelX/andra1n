@@ -100,6 +100,7 @@ class MainActivity : AppCompatActivity() {
     private var chipDialog: Dialog? = null
     private var crashDialog: Dialog? = null
     private var rootCheckInFlight = false
+    private var pendingLogUsbToUi = false
     private var hasResumedOnce = false
 
     @Volatile
@@ -446,7 +447,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnRefreshUsb.setOnClickListener {
             diagLogger.log("UI", "Click: Refresh USB")
-            checkRootAndUsb(logInit = false, logUsbToUi = true)
+            val state = session.state.value
+            if (state is SessionState.Running || state is SessionState.AutoExitingRecovery) {
+                lifecycleScope.launch {
+                    refreshUsbUi(logChangeToUi = true, blockRootDuringSessionPrep = true)
+                }
+            } else {
+                checkRootAndUsb(logInit = false, logUsbToUi = true)
+            }
         }
 
         binding.btnPickBinary.setOnClickListener {
@@ -615,8 +623,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkRootAndUsb(logInit: Boolean, logUsbToUi: Boolean = logInit) {
-        if (rootCheckInFlight) return
+        if (rootCheckInFlight) {
+            if (logUsbToUi) pendingLogUsbToUi = true
+            return
+        }
         rootCheckInFlight = true
+        pendingLogUsbToUi = logUsbToUi
         lifecycleScope.launch {
             try {
                 val hasRoot = RootShell.isRootAvailable()
@@ -635,9 +647,16 @@ class MainActivity : AppCompatActivity() {
                         appendLogRes(R.string.log_root_fail, LogType.ERROR)
                     }
                 }
-                refreshUsbUi(logChangeToUi = logUsbToUi)
+                val shouldLogUsb = pendingLogUsbToUi
+                pendingLogUsbToUi = false
+                refreshUsbUi(logChangeToUi = shouldLogUsb)
             } finally {
+                val needsFollowupUsbLog = pendingLogUsbToUi
+                pendingLogUsbToUi = false
                 rootCheckInFlight = false
+                if (needsFollowupUsbLog) {
+                    lifecycleScope.launch { refreshUsbUi(logChangeToUi = true) }
+                }
             }
         }
     }
