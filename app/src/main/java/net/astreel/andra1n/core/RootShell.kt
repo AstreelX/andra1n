@@ -14,6 +14,7 @@ import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.Locale
 
@@ -25,6 +26,7 @@ import java.util.Locale
 object RootShell {
 
     private const val DEFAULT_TIMEOUT_MS = 15_000L
+    private const val ROOT_LOSS_FAILURE_THRESHOLD = 3
 
     data class CommandResult(
         val exitCode: Int,
@@ -70,6 +72,15 @@ object RootShell {
     private val mutex = Mutex()
     private val cmdCounter = AtomicLong(0L)
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val consecutiveLaunchFailures = AtomicInteger(0)
+
+    /**
+     * true, если подряд было несколько реальных ошибок запуска/связи с su.
+     * Пустой вывод или ненулевой код обычной команды сюда не относятся
+     * (они возвращаются с настоящим exitCode, а не с sentinel -1).
+     */
+    val isRootLikelyLost: Boolean
+        get() = consecutiveLaunchFailures.get() >= ROOT_LOSS_FAILURE_THRESHOLD
 
     @Volatile
     private var session: ShellSession? = null
@@ -122,7 +133,17 @@ object RootShell {
         res.isSuccess && res.output.contains("uid=0")
     }
 
-    suspend fun exec(command: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS): CommandResult =
+    suspend fun exec(command: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS): CommandResult {
+        val result = execRaw(command, timeoutMs)
+        if (result.exitCode == -1) {
+            consecutiveLaunchFailures.incrementAndGet()
+        } else {
+            consecutiveLaunchFailures.set(0)
+        }
+        return result
+    }
+
+    private suspend fun execRaw(command: String, timeoutMs: Long): CommandResult =
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 // Одна повторная попытка только если переиспользованная сессия успела умереть

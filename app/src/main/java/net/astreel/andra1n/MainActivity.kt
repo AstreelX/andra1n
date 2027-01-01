@@ -112,6 +112,8 @@ class MainActivity : AppCompatActivity() {
     private var detectedRootManager: String? = null
     private var chipDialog: Dialog? = null
     private var crashDialog: Dialog? = null
+    private var rootCheckInFlight = false
+    private var hasResumedOnce = false
     private var logScrollAnimator: ValueAnimator? = null
     private val logFadeAnimators = mutableSetOf<ValueAnimator>()
     private var logAutoScroll = true
@@ -288,6 +290,19 @@ class MainActivity : AppCompatActivity() {
         }
         ContextCompat.registerReceiver(this, usbReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         startUsbPolling()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val state = if (::session.isInitialized) session.state.value else null
+        val shouldRecheck = hasResumedOnce && ::session.isInitialized &&
+            state !is SessionState.Running &&
+            state !is SessionState.AutoExitingRecovery &&
+            (!session.hasRoot || RootShell.isRootLikelyLost)
+        hasResumedOnce = true
+        if (shouldRecheck) {
+            checkRootAndUsb(logInit = false)
+        }
     }
 
     override fun onStop() {
@@ -469,7 +484,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnRefreshUsb.setOnClickListener {
             diagLogger.log("UI", "Click: Refresh USB")
-            lifecycleScope.launch { refreshUsbUi(logChangeToUi = true) }
+            checkRootAndUsb(logInit = false, logUsbToUi = true)
         }
 
         binding.btnPickBinary.setOnClickListener {
@@ -651,34 +666,54 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun checkRootAndUsb(logInit: Boolean) {
+    private fun checkRootAndUsb(logInit: Boolean, logUsbToUi: Boolean = logInit) {
+        if (rootCheckInFlight) return
+        rootCheckInFlight = true
         lifecycleScope.launch {
-            val hasRoot = RootShell.isRootAvailable()
-            session.setHasRoot(hasRoot)
-            if (hasRoot) {
-                detectedRootManager = RootShell.detectRootType()
-                diagLogger.log("ROOT", "Root manager detected: ${detectedRootManager ?: "unknown"}")
-            }
-            renderRootBadge(hasRoot)
-            if (logInit) {
+            try {
+                val hasRoot = RootShell.isRootAvailable()
+                session.setHasRoot(hasRoot)
                 if (hasRoot) {
-                    appendLogRes(R.string.log_root_ok, LogType.SUCCESS)
-                    val envSnap = AppleUsbDetector.collectEnvSnapshot()
-                    diagLogger.logBlock("ENV", "Root environment snapshot", envSnap)
-                } else {
-                    appendLogRes(R.string.log_root_fail, LogType.ERROR)
+                    detectedRootManager = RootShell.detectRootType()
+                    diagLogger.log("ROOT", "Root manager detected: ${detectedRootManager ?: "unknown"}")
                 }
+                renderRootBadge(hasRoot)
+                if (logInit) {
+                    if (hasRoot) {
+                        appendLogRes(R.string.log_root_ok, LogType.SUCCESS)
+                        val envSnap = AppleUsbDetector.collectEnvSnapshot()
+                        diagLogger.logBlock("ENV", "Root environment snapshot", envSnap)
+                    } else {
+                        appendLogRes(R.string.log_root_fail, LogType.ERROR)
+                    }
+                }
+                refreshUsbUi(logChangeToUi = logUsbToUi)
+            } finally {
+                rootCheckInFlight = false
             }
-            refreshUsbUi(logChangeToUi = logInit)
         }
     }
 
     private fun startUsbPolling() {
         usbPollJob?.cancel()
         usbPollJob = lifecycleScope.launch {
+            var disconnectedTicks = 0
             while (isActive) {
-                delay(if (session.isRunnerActive || dfuTimer.isActive) 800 else 2200)
-                refreshUsbUi(logChangeToUi = !session.isRunnerActive, allowRootFallbackOverride = true)
+                val busy = session.isRunnerActive || dfuTimer.isActive
+                delay(if (busy) 800 else 2200)
+                val allowRoot = if (busy || session.device.value.isConnected) {
+                    disconnectedTicks = 0
+                    true
+                } else {
+                    val allow = disconnectedTicks % 3 == 0
+                    disconnectedTicks++
+                    allow
+                }
+                refreshUsbUi(
+                    logChangeToUi = !session.isRunnerActive,
+                    allowRootFallbackOverride = allowRoot,
+                    blockRootDuringSessionPrep = true
+                )
             }
         }
     }
@@ -799,13 +834,15 @@ class MainActivity : AppCompatActivity() {
     private suspend fun refreshUsbUi(
         logChangeToUi: Boolean,
         preferSysfs: Boolean = false,
-        allowRootFallbackOverride: Boolean = true
+        allowRootFallbackOverride: Boolean = true,
+        blockRootDuringSessionPrep: Boolean = false
     ) {
         val prevMode = lastLoggedMode
         val prevPath = lastLoggedPath
         val detected = session.refreshUsb(
             preferSysfs = preferSysfs,
             allowRootFallbackOverride = allowRootFallbackOverride,
+            blockRootDuringSessionPrep = blockRootDuringSessionPrep,
             dfuTimerActive = dfuTimer.isActive,
             activeToolType = currentToolType
         )
