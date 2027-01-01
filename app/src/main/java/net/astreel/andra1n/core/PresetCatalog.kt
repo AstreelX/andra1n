@@ -30,24 +30,24 @@ enum class PresetBinary(
         toolType = ToolType.PRIMEPWN,
         fileName = "preset_primepwn",
         displayTitle = "primepwn",
-        downloadUrl = "https://github.com/deeptypeflow/primepwn/releases/download/0.5/primepwn",
-        sha256 = "63522ee631cdb774b4d419fe11fafba124902dd4faabecf0a4c81713097a0aab",
+        downloadUrl = "https://github.com/deeptypeflow/primepwn/releases/download/0.5.1/primepwn",
+        sha256 = "c67c1d704de6d358964a0b3e9c8d07be6004167733b93479969bdd3812014a74",
         isZipArchive = false
     ),
     A6BARKING(
         toolType = ToolType.A6BARKING,
         fileName = "preset_a6barking",
         displayTitle = "a6barking",
-        downloadUrl = "https://github.com/deeptypeflow/a6barking/releases/download/1/a6barking",
-        sha256 = "1230316e49d65542895d84698564bc397a1d76379ff7b8a232c1e2689c9285bc",
+        downloadUrl = "https://github.com/deeptypeflow/a6barking/releases/download/1.1/a6barking",
+        sha256 = "3ba9a668cfecfdf4b876eb67d56c244d32d60d470e6e42de37bfe13d0492b919",
         isZipArchive = false
     ),
     GASTER(
         toolType = ToolType.GASTER,
         fileName = "preset_gaster",
         displayTitle = "gaster",
-        downloadUrl = "https://github.com/deeptypeflow/gaster/releases/download/0.1/gaster",
-        sha256 = "2627fe85d7340cefb0f41feb64cb7d5e26f706f331bb7219359f695293496ed7"
+        downloadUrl = "https://github.com/deeptypeflow/gaster/releases/download/0.1.1/gaster",
+        sha256 = "9c48eed3ac6f00c00e3c6ceecd6d51ee33bc49383fa1098e08cf51b809f9ece6"
     ),
     CHECKRA1N(
         toolType = ToolType.CHECKRA1N,
