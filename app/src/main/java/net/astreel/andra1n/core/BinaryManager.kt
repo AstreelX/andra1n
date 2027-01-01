@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import net.astreel.andra1n.R
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Управляет хранилищем ARM64-бинарников (пресеты и локальный импорт),
@@ -50,14 +51,31 @@ class BinaryManager(private val context: Context) {
         val message: String
     )
 
+    private data class CachedHash(val size: Long, val lastModified: Long, val sha256: String)
+
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val downloader = PresetDownloader(context.cacheDir)
+    private val presetHashCache = ConcurrentHashMap<String, CachedHash>()
 
     private fun presetFile(preset: PresetBinary): File = File(context.filesDir, preset.fileName)
 
+    private fun actualSha256(file: File): String {
+        val key = file.absolutePath
+        val size = file.length()
+        val lastModified = file.lastModified()
+        val cached = presetHashCache[key]
+        if (cached != null && cached.size == size && cached.lastModified == lastModified) {
+            return cached.sha256
+        }
+        val sha = ElfValidator.computeSha256(file)
+        presetHashCache[key] = CachedHash(size, lastModified, sha)
+        return sha
+    }
+
     fun isPresetDownloaded(preset: PresetBinary): Boolean {
         val f = presetFile(preset)
-        return f.exists() && f.length() > 64L
+        if (!f.exists() || f.length() <= 64L) return false
+        return actualSha256(f).equals(preset.sha256, ignoreCase = true)
     }
 
     fun selectPreset(preset: PresetBinary): Boolean {
@@ -137,6 +155,12 @@ class BinaryManager(private val context: Context) {
         val dest = presetFile(preset)
         return when (val result = downloader.download(preset, dest, onProgress, onHashRetry)) {
             is PresetDownloader.DownloadResult.Success -> {
+                val downloaded = result.file
+                presetHashCache[downloaded.absolutePath] = CachedHash(
+                    downloaded.length(),
+                    downloaded.lastModified(),
+                    preset.sha256
+                )
                 prefs.edit()
                     .putString(KEY_ACTIVE_PRESET, preset.name)
                     .putString(KEY_CUSTOM_DISPLAY_NAME, preset.displayTitle)
