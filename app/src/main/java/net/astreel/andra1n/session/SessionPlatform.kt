@@ -18,6 +18,8 @@ interface SessionPlatform {
     fun logDiag(tag: String, message: String)
     fun logDiagBlock(tag: String, header: String, body: String)
     suspend fun isRootAvailable(): Boolean
+    fun isRootLikelyLost(): Boolean = false
+    fun lastRootLaunchFailureReason(): String? = null
     suspend fun ensureTmpDir(): Pair<Boolean, String>
     suspend fun prepareBinary(): Pair<String?, String>
     suspend fun detectUsb(allowRootFallback: Boolean, preferSysfs: Boolean): DetectedDevice
@@ -43,6 +45,8 @@ class AndroidSessionPlatform(
     override fun logDiag(tag: String, message: String) = diagLogger.log(tag, message)
     override fun logDiagBlock(tag: String, header: String, body: String) = diagLogger.logBlock(tag, header, body)
     override suspend fun isRootAvailable(): Boolean = RootShell.isRootAvailable()
+    override fun isRootLikelyLost(): Boolean = RootShell.isRootLikelyLost
+    override fun lastRootLaunchFailureReason(): String? = RootShell.lastLaunchFailureReason
     override suspend fun ensureTmpDir(): Pair<Boolean, String> = RootShell.ensureTmpDir()
     override suspend fun prepareBinary(): Pair<String?, String> = binaryManager.prepareForExecution()
 

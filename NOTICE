@@ -16,6 +16,15 @@ preserve reasonable legal notices and author attributions identifying
 "AstreelX" and "deeptypeflow" in the source code, this NOTICE file, and
 any Appropriate Legal Notices displayed by the user interface.
 
+Bundled Fonts:
+This application bundles DejaVu Sans Mono
+(app/src/main/res/font/dejavu_sans_mono.ttf).
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.
+DejaVu changes are in public domain.
+The Bitstream Vera / DejaVu license text is distributed with the font
+and is included in the repository and APK at
+app/src/main/assets/licenses/DejaVu.txt (assets/licenses/DejaVu.txt).
+
 Third-Party Utilities & Trademarks:
 This repository does not include or redistribute third-party binaries
 (such as primepwn, a6barking, gaster, checkra1n, or palera1n). Those

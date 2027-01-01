@@ -3,6 +3,7 @@ package net.astreel.andra1n.core
 import android.content.Context
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import androidx.annotation.StringRes
@@ -36,7 +37,8 @@ object LogStore {
             override val timestamp: String,
             val text: String,
             override val type: LogType,
-            val source: LogSource = LogSource.APP
+            val source: LogSource = LogSource.APP,
+            val isBlockArt: Boolean = false
         ) : Entry()
 
         data class Res(
@@ -79,7 +81,8 @@ object LogStore {
 
     fun addRaw(text: String, type: LogType, source: LogSource?): Pair<Entry, Boolean> {
         val src = source ?: if (text.startsWith("[USB")) LogSource.USB else LogSource.APP
-        val entry = Entry.Raw(timeFormat.format(Date()), text, type, src)
+        val art = src == LogSource.TOOL && isBlockArtLine(text)
+        val entry = Entry.Raw(timeFormat.format(Date()), text, type, src, isBlockArt = art)
         val trimmed = synchronized(lock) {
             entries.add(entry)
             trimLocked()
@@ -102,22 +105,26 @@ object LogStore {
         }
     }
 
-    fun renderEntry(context: Context, entry: Entry): SpannableStringBuilder {
+    fun renderEntry(
+        context: Context,
+        entry: Entry,
+        showArtTimestamp: Boolean = true
+    ): SpannableStringBuilder {
         val sb = SpannableStringBuilder()
-        appendFormatted(context, sb, entry)
+        appendFormatted(context, sb, entry, showArtTimestamp)
         return sb
     }
 
-    fun render(context: Context): SpannableStringBuilder {
+    fun render(context: Context, showArtTimestamp: Boolean = true): SpannableStringBuilder {
         val snapshot = synchronized(lock) { entries.toList() }
         val sb = SpannableStringBuilder()
         for (entry in snapshot) {
-            appendFormatted(context, sb, entry)
+            appendFormatted(context, sb, entry, showArtTimestamp)
         }
         return sb
     }
 
-    private fun appendColored(sb: SpannableStringBuilder, text: String, color: Int) {
+    private fun appendColored(sb: SpannableStringBuilder, text: String, color: Int, background: Int? = null) {
         val start = sb.length
         sb.append(text)
         sb.setSpan(
@@ -126,9 +133,47 @@ object LogStore {
             sb.length,
             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
         )
+        if (background != null) {
+            sb.setSpan(
+                BackgroundColorSpan(background),
+                start,
+                sb.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
     }
 
-    private fun appendFormatted(context: Context, sb: SpannableStringBuilder, entry: Entry) {
+    internal fun isBlockArtLine(text: String): Boolean {
+        val stripped = Ansi.strip(text)
+        if (stripped.isEmpty()) return false
+        if (stripped.length >= 40 && stripped.all { it == '=' }) return true
+        var hasBlock = false
+        for (ch in stripped) {
+            when (ch) {
+                '▄', '▀', '█' -> hasBlock = true
+                ' ', '\t' -> Unit
+                else -> return false
+            }
+        }
+        return hasBlock
+    }
+
+    private fun appendFormatted(
+        context: Context,
+        sb: SpannableStringBuilder,
+        entry: Entry,
+        showArtTimestamp: Boolean = true
+    ) {
+        if (entry is Entry.Raw && entry.isBlockArt && !showArtTimestamp) {
+            appendRawToolSegments(context, sb, entry, when (entry.type) {
+                LogType.ERROR -> R.color.accent_red
+                LogType.WARN -> R.color.accent_amber
+                LogType.SUCCESS -> R.color.accent_green
+                else -> null
+            })
+            sb.append("\n")
+            return
+        }
         val ts = "[${entry.timestamp}] "
         val tsStart = sb.length
         sb.append(ts)
@@ -149,23 +194,7 @@ object LogStore {
         }
 
         if (entry is Entry.Raw && entry.source == LogSource.TOOL) {
-            // Вывод бинарника: цвета из ANSI. Если ANSI нет — белый,
-            // но классифицированные WARN/ERROR/SUCCESS подсвечиваем по типу.
-            val segments = Ansi.parse(entry.text)
-            if (segments.isEmpty()) {
-                sb.append("\n")
-                return
-            }
-            val hasAnsiColor = segments.any { it.color != null }
-            val fallbackColor = if (!hasAnsiColor && typeColor != null) {
-                ContextCompat.getColor(context, typeColor)
-            } else {
-                ContextCompat.getColor(context, R.color.text_primary)
-            }
-            for (segment in segments) {
-                val color = segment.color ?: fallbackColor
-                appendColored(sb, segment.text, color)
-            }
+            appendRawToolSegments(context, sb, entry, typeColor)
             sb.append("\n")
             return
         }
@@ -207,6 +236,28 @@ object LogStore {
             appendColored(sb, msg, baseColor)
         }
         sb.append("\n")
+    }
+
+    private fun appendRawToolSegments(
+        context: Context,
+        sb: SpannableStringBuilder,
+        entry: Entry.Raw,
+        typeColor: Int?
+    ) {
+        // Вывод бинарника: цвета из ANSI. Если ANSI нет — белый,
+        // но классифицированные WARN/ERROR/SUCCESS подсвечиваем по типу.
+        val segments = Ansi.parse(entry.text)
+        if (segments.isEmpty()) return
+        val hasAnsiColor = segments.any { it.color != null || it.background != null }
+        val fallbackColor = if (!hasAnsiColor && typeColor != null) {
+            ContextCompat.getColor(context, typeColor)
+        } else {
+            ContextCompat.getColor(context, R.color.text_primary)
+        }
+        for (segment in segments) {
+            val color = segment.color ?: fallbackColor
+            appendColored(sb, segment.text, color, segment.background)
+        }
     }
 
     fun plainText(context: Context): String = render(context).toString()

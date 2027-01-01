@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -491,7 +492,7 @@
                     android:id="@+id/tvLogs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
+                    app:fontFamily="@font/dejavu_sans_mono"
                     android:lineSpacingExtra="1dp"
                     android:textColor="@color/text_primary"
                     android:textSize="11.5sp" />

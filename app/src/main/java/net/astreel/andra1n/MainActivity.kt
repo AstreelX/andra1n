@@ -18,7 +18,6 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.util.Log
-import android.util.TypedValue
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
@@ -65,6 +64,7 @@ import net.astreel.andra1n.ui.AppDialog
 import net.astreel.andra1n.ui.BinarySheetDialog
 import net.astreel.andra1n.ui.ChipDetectedDialog
 import net.astreel.andra1n.ui.DfuTimerController
+import net.astreel.andra1n.ui.LogViewController
 import net.astreel.andra1n.ui.UpdateDialog
 import java.io.File
 
@@ -74,10 +74,6 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_DFU_PROFILE = "state_dfu_profile"
         private const val STATE_LAST_CHIP_POPUP_CPID = "state_last_chip_popup_cpid"
         private const val STATE_LAST_INCOMPATIBLE_WARN_KEY = "state_last_incompatible_warn_key"
-        private const val LOG_VIEW_PREFS = "andra1n_log_view_prefs"
-        private const val KEY_LOG_FONT_SP = "log_font_sp_v2"
-        private const val DEFAULT_LOG_FONT_SP = 9.5f
-        private val LOG_FONT_SIZES = floatArrayOf(9.5f, 10.5f, 11.5f, 12.5f, 13.5f, 14.5f, 16.0f)
 
         @Volatile
         private var crashHandlerInstalled = false
@@ -88,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var diagLogger: DiagnosticLogger
     private lateinit var session: ExploitSessionController
     private lateinit var dfuTimer: DfuTimerController
+    private lateinit var logView: LogViewController
 
     private var dfuProfile = DfuChipProfile.UP_TO_A9
     private var currentToolType = ToolType.CHECKRA1N
@@ -99,10 +96,12 @@ class MainActivity : AppCompatActivity() {
     private var lastLoggedPath: String? = null
     private var usbPollJob: Job? = null
 
-    private var logFontSp = DEFAULT_LOG_FONT_SP
     private var detectedRootManager: String? = null
     private var chipDialog: Dialog? = null
     private var crashDialog: Dialog? = null
+    private var rootCheckInFlight = false
+    private var pendingLogUsbToUi = false
+    private var hasResumedOnce = false
 
     @Volatile
     private var isDownloadingBinary = false
@@ -153,6 +152,12 @@ class MainActivity : AppCompatActivity() {
         diagLogger = LogStore.ensureLogger(this)
         installCrashHandler()
         session = ViewModelProvider(this)[ExploitSessionViewModel::class.java].controller
+        logView = LogViewController(
+            context = this,
+            tvLogs = binding.tvLogs,
+            scrollLogs = binding.scrollLogs,
+            isActivityAlive = { !isFinishing && !isDestroyed }
+        )
         dfuTimer = DfuTimerController(
             context = this,
             scope = lifecycleScope,
@@ -175,14 +180,13 @@ class MainActivity : AppCompatActivity() {
         lastIncompatibleWarnKey = savedInstanceState?.getString(STATE_LAST_INCOMPATIBLE_WARN_KEY)
         updateDfuChipButton()
 
-        loadLogViewPrefs()
+        logView.attach()
         setupListeners()
         observeSession()
         refreshBinaryStatus()
         updateCommandPreview()
         dfuTimer.resetHint(dfuProfile)
-        renderLogsToView()
-        binding.scrollLogs.post { applyLogDisplayOptions() }
+        logView.renderInitial()
 
         if (!LogStore.isInitialized) {
             LogStore.markInitialized()
@@ -273,6 +277,19 @@ class MainActivity : AppCompatActivity() {
         startUsbPolling()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val state = if (::session.isInitialized) session.state.value else null
+        val shouldRecheck = hasResumedOnce && ::session.isInitialized &&
+            state !is SessionState.Running &&
+            state !is SessionState.AutoExitingRecovery &&
+            (!session.hasRoot || RootShell.isRootLikelyLost)
+        hasResumedOnce = true
+        if (shouldRecheck) {
+            checkRootAndUsb(logInit = false)
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         try {
@@ -283,6 +300,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::logView.isInitialized) {
+            logView.detach()
+        }
         chipDialog?.dismiss()
         chipDialog = null
         crashDialog?.let { dlg ->
@@ -427,7 +447,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnRefreshUsb.setOnClickListener {
             diagLogger.log("UI", "Click: Refresh USB")
-            lifecycleScope.launch { refreshUsbUi(logChangeToUi = true) }
+            val state = session.state.value
+            if (state is SessionState.Running || state is SessionState.AutoExitingRecovery) {
+                lifecycleScope.launch {
+                    refreshUsbUi(logChangeToUi = true, blockRootDuringSessionPrep = true)
+                }
+            } else {
+                checkRootAndUsb(logInit = false, logUsbToUi = true)
+            }
         }
 
         binding.btnPickBinary.setOnClickListener {
@@ -521,30 +548,18 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnClearLog.setOnClickListener {
             LogStore.clearScreen()
-            binding.tvLogs.text = ""
+            logView.clear()
             diagLogger.log("UI", "Log view cleared by user")
         }
 
         binding.btnFontMinus.setOnClickListener {
-            val current = logFontSp
-            val smaller = LOG_FONT_SIZES.lastOrNull { it < current - 0.05f } ?: LOG_FONT_SIZES.first()
-            if (smaller != current) {
-                logFontSp = smaller
-                saveLogViewPrefs()
-                applyLogDisplayOptions()
-                diagLogger.log("UI", "Log font size changed to $logFontSp sp")
-            }
+            val newSize = logView.zoomOut() ?: return@setOnClickListener
+            diagLogger.log("UI", "Log font size changed to $newSize sp")
         }
 
         binding.btnFontPlus.setOnClickListener {
-            val current = logFontSp
-            val bigger = LOG_FONT_SIZES.firstOrNull { it > current + 0.05f } ?: LOG_FONT_SIZES.last()
-            if (bigger != current) {
-                logFontSp = bigger
-                saveLogViewPrefs()
-                applyLogDisplayOptions()
-                diagLogger.log("UI", "Log font size changed to $logFontSp sp")
-            }
+            val newSize = logView.zoomIn() ?: return@setOnClickListener
+            diagLogger.log("UI", "Log font size changed to $newSize sp")
         }
     }
 
@@ -607,34 +622,65 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun checkRootAndUsb(logInit: Boolean) {
+    private fun checkRootAndUsb(logInit: Boolean, logUsbToUi: Boolean = logInit) {
+        if (rootCheckInFlight) {
+            if (logUsbToUi) pendingLogUsbToUi = true
+            return
+        }
+        rootCheckInFlight = true
+        pendingLogUsbToUi = logUsbToUi
         lifecycleScope.launch {
-            val hasRoot = RootShell.isRootAvailable()
-            session.setHasRoot(hasRoot)
-            if (hasRoot) {
-                detectedRootManager = RootShell.detectRootType()
-                diagLogger.log("ROOT", "Root manager detected: ${detectedRootManager ?: "unknown"}")
-            }
-            renderRootBadge(hasRoot)
-            if (logInit) {
+            try {
+                val hasRoot = RootShell.isRootAvailable()
+                session.setHasRoot(hasRoot)
                 if (hasRoot) {
-                    appendLogRes(R.string.log_root_ok, LogType.SUCCESS)
-                    val envSnap = AppleUsbDetector.collectEnvSnapshot()
-                    diagLogger.logBlock("ENV", "Root environment snapshot", envSnap)
-                } else {
-                    appendLogRes(R.string.log_root_fail, LogType.ERROR)
+                    detectedRootManager = RootShell.detectRootType()
+                    diagLogger.log("ROOT", "Root manager detected: ${detectedRootManager ?: "unknown"}")
+                }
+                renderRootBadge(hasRoot)
+                if (logInit) {
+                    if (hasRoot) {
+                        appendLogRes(R.string.log_root_ok, LogType.SUCCESS)
+                        val envSnap = AppleUsbDetector.collectEnvSnapshot()
+                        diagLogger.logBlock("ENV", "Root environment snapshot", envSnap)
+                    } else {
+                        appendLogRes(R.string.log_root_fail, LogType.ERROR)
+                    }
+                }
+                val shouldLogUsb = pendingLogUsbToUi
+                pendingLogUsbToUi = false
+                refreshUsbUi(logChangeToUi = shouldLogUsb)
+            } finally {
+                val needsFollowupUsbLog = pendingLogUsbToUi
+                pendingLogUsbToUi = false
+                rootCheckInFlight = false
+                if (needsFollowupUsbLog) {
+                    lifecycleScope.launch { refreshUsbUi(logChangeToUi = true) }
                 }
             }
-            refreshUsbUi(logChangeToUi = logInit)
         }
     }
 
     private fun startUsbPolling() {
         usbPollJob?.cancel()
         usbPollJob = lifecycleScope.launch {
+            var disconnectedTicks = 0
             while (isActive) {
-                delay(if (session.isRunnerActive || dfuTimer.isActive) 800 else 2200)
-                refreshUsbUi(logChangeToUi = !session.isRunnerActive, allowRootFallbackOverride = false)
+                val busy = session.isRunnerActive || dfuTimer.isActive
+                delay(if (busy) 800 else 2200)
+                val allowRoot = if (busy || session.device.value.isConnected) {
+                    disconnectedTicks = 0
+                    true
+                } else {
+                    val allow = disconnectedTicks % 3 == 0
+                    disconnectedTicks++
+                    allow
+                }
+                refreshUsbUi(
+                    logChangeToUi = !session.isRunnerActive,
+                    allowRootFallbackOverride = allowRoot,
+                    blockRootDuringSessionPrep = true
+                )
             }
         }
     }
@@ -755,13 +801,15 @@ class MainActivity : AppCompatActivity() {
     private suspend fun refreshUsbUi(
         logChangeToUi: Boolean,
         preferSysfs: Boolean = false,
-        allowRootFallbackOverride: Boolean = true
+        allowRootFallbackOverride: Boolean = true,
+        blockRootDuringSessionPrep: Boolean = false
     ) {
         val prevMode = lastLoggedMode
         val prevPath = lastLoggedPath
         val detected = session.refreshUsb(
             preferSysfs = preferSysfs,
             allowRootFallbackOverride = allowRootFallbackOverride,
+            blockRootDuringSessionPrep = blockRootDuringSessionPrep,
             dfuTimerActive = dfuTimer.isActive,
             activeToolType = currentToolType
         )
@@ -975,7 +1023,7 @@ class MainActivity : AppCompatActivity() {
             val resolved = if (args.isEmpty()) getString(resId) else getString(resId, *args)
             diagLogger.log("UI_LOG", resolved)
         }
-        appendEntryToView(entry, trimmed)
+        logView.appendEntry(entry, trimmed)
     }
 
     private fun appendLogRaw(
@@ -988,53 +1036,7 @@ class MainActivity : AppCompatActivity() {
         if (writeToFile) {
             diagLogger.log("UI_LOG", message)
         }
-        appendEntryToView(entry, trimmed)
-    }
-
-    private fun isLogScrolledToBottom(): Boolean {
-        val child = binding.scrollLogs.getChildAt(0) ?: return true
-        return child.bottom - (binding.scrollLogs.height + binding.scrollLogs.scrollY) <= 48
-    }
-
-    private fun scrollLogsToBottom() {
-        binding.scrollLogs.post {
-            val child = binding.scrollLogs.getChildAt(0) ?: return@post
-            val targetY = (child.bottom - binding.scrollLogs.height).coerceAtLeast(0)
-            binding.scrollLogs.scrollTo(0, targetY)
-        }
-    }
-
-    private fun appendEntryToView(entry: LogStore.Entry, trimmed: Boolean) {
-        val wasAtBottom = isLogScrolledToBottom()
-        if (trimmed) {
-            binding.tvLogs.text = LogStore.render(this)
-        } else {
-            binding.tvLogs.append(LogStore.renderEntry(this, entry))
-        }
-        if (wasAtBottom) {
-            scrollLogsToBottom()
-        }
-    }
-
-    private fun renderLogsToView() {
-        binding.tvLogs.text = LogStore.render(this)
-        scrollLogsToBottom()
-    }
-
-    private fun loadLogViewPrefs() {
-        val p = getSharedPreferences(LOG_VIEW_PREFS, Context.MODE_PRIVATE)
-        logFontSp = p.getFloat(KEY_LOG_FONT_SP, DEFAULT_LOG_FONT_SP).coerceIn(9f, 18f)
-    }
-
-    private fun saveLogViewPrefs() {
-        getSharedPreferences(LOG_VIEW_PREFS, Context.MODE_PRIVATE).edit()
-            .putFloat(KEY_LOG_FONT_SP, logFontSp)
-            .apply()
-    }
-
-    private fun applyLogDisplayOptions() {
-        if (!::binding.isInitialized) return
-        binding.tvLogs.setTextSize(TypedValue.COMPLEX_UNIT_SP, logFontSp)
+        logView.appendEntry(entry, trimmed)
     }
 
     private fun installCrashHandler() {

@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import net.astreel.andra1n.R
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Управляет хранилищем ARM64-бинарников (пресеты и локальный импорт),
@@ -25,6 +26,10 @@ class BinaryManager(private val context: Context) {
         private const val KEY_CUSTOM_DISPLAY_NAME = "custom_display_name"
         private const val KEY_CUSTOM_TOOL_TYPE = "custom_tool_type"
         private const val KEY_ACTIVE_PRESET = "active_preset_name"
+
+        private data class CachedHash(val size: Long, val lastModified: Long, val sha256: String)
+
+        private val presetHashCache = ConcurrentHashMap<String, CachedHash>()
     }
 
     enum class BinarySource {
@@ -55,9 +60,31 @@ class BinaryManager(private val context: Context) {
 
     private fun presetFile(preset: PresetBinary): File = File(context.filesDir, preset.fileName)
 
+    private fun actualSha256(file: File): String? {
+        val key = file.absolutePath
+        val size = file.length()
+        val lastModified = file.lastModified()
+        val cached = presetHashCache[key]
+        if (cached != null && cached.size == size && cached.lastModified == lastModified) {
+            return cached.sha256
+        }
+        val sha = runCatching { ElfValidator.computeSha256(file) }.getOrNull()
+        if (sha == null) {
+            presetHashCache.remove(key)
+            return null
+        }
+        if (file.length() == size && file.lastModified() == lastModified) {
+            presetHashCache[key] = CachedHash(size, lastModified, sha)
+        } else {
+            presetHashCache.remove(key)
+        }
+        return sha
+    }
+
     fun isPresetDownloaded(preset: PresetBinary): Boolean {
         val f = presetFile(preset)
-        return f.exists() && f.length() > 64L
+        if (!f.exists() || f.length() <= 64L) return false
+        return actualSha256(f)?.equals(preset.sha256, ignoreCase = true) == true
     }
 
     fun selectPreset(preset: PresetBinary): Boolean {
@@ -65,7 +92,6 @@ class BinaryManager(private val context: Context) {
         prefs.edit()
             .putString(KEY_ACTIVE_PRESET, preset.name)
             .putString(KEY_CUSTOM_DISPLAY_NAME, preset.displayTitle)
-            .putString(KEY_CUSTOM_TOOL_TYPE, preset.toolType.name)
             .apply()
         return true
     }
@@ -84,16 +110,26 @@ class BinaryManager(private val context: Context) {
         val activePreset = activePresetName?.let { name ->
             PresetBinary.entries.firstOrNull { it.name == name }
         }
-        if (activePreset != null && isPresetDownloaded(activePreset)) {
-            val f = presetFile(activePreset)
+        if (activePreset != null) {
+            if (isPresetDownloaded(activePreset)) {
+                val f = presetFile(activePreset)
+                return BinaryStatus(
+                    source = BinarySource.CUSTOM,
+                    toolType = activePreset.toolType,
+                    shortLabel = activePreset.displayTitle,
+                    sourcePath = f.absolutePath,
+                    sizeBytes = f.length(),
+                    hasCustom = true,
+                    activePreset = activePreset
+                )
+            }
             return BinaryStatus(
-                source = BinarySource.CUSTOM,
+                source = BinarySource.NONE,
                 toolType = activePreset.toolType,
-                shortLabel = activePreset.displayTitle,
-                sourcePath = f.absolutePath,
-                sizeBytes = f.length(),
-                hasCustom = true,
-                activePreset = activePreset
+                shortLabel = "none",
+                sourcePath = null,
+                sizeBytes = 0L,
+                hasCustom = false
             )
         }
 
@@ -137,10 +173,15 @@ class BinaryManager(private val context: Context) {
         val dest = presetFile(preset)
         return when (val result = downloader.download(preset, dest, onProgress, onHashRetry)) {
             is PresetDownloader.DownloadResult.Success -> {
+                val downloaded = result.file
+                presetHashCache[downloaded.absolutePath] = CachedHash(
+                    downloaded.length(),
+                    downloaded.lastModified(),
+                    preset.sha256
+                )
                 prefs.edit()
                     .putString(KEY_ACTIVE_PRESET, preset.name)
                     .putString(KEY_CUSTOM_DISPLAY_NAME, preset.displayTitle)
-                    .putString(KEY_CUSTOM_TOOL_TYPE, preset.toolType.name)
                     .apply()
                 ImportResult(
                     success = true,
